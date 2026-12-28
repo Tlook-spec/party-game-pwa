@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#101827" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Party Game" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+  <title>Party Game · 真人扫雷</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME</span></div>
+    <span class="offline-pill" id="offlinePill">检查缓存中</span>
+  </header>
+
+  <main>
+    <section class="screen active" id="homeScreen">
+      <div class="hero">
+        <div class="eyebrow">REAL-WORLD PARTY GAME</div>
+        <h1>真人扫雷<span>💣</span></h1>
+        <p>现实世界是游戏场地。你负责主持、布雷和记录精彩瞬间。</p>
+        <button class="primary big" id="newGameBtn">创建新游戏 <span>→</span></button>
+      </div>
+      <div class="feature-grid">
+        <article><b>01</b><strong>现实格子</strong><small>优先使用沙滩、地砖或粉笔画好的格子</small></article>
+        <article><b>02</b><strong>记忆闯关</strong><small>玩家不看手机，只记住已暴露的炸弹</small></article>
+        <article><b>03</b><strong>录像回放</strong><small>把摄像头画面和游戏特效录在一起</small></article>
+      </div>
+      <p class="fineprint">无需账号 · 无需后端 · 游戏数据保存在本机</p>
+    </section>
+
+    <section class="screen" id="setupScreen">
+      <div class="section-head"><button class="back" data-back="homeScreen">←</button><div><div class="eyebrow">GAME SETUP</div><h2>创建真人扫雷</h2></div></div>
+      <div class="stepper"><span class="step active">1 场地</span><i></i><span class="step active">2 规则</span><i></i><span class="step">3 布雷</span></div>
+      <div class="panel">
+        <h3>现实场地</h3>
+        <div class="choice-row" id="mapModeChoices">
+          <button class="choice selected" data-mode="existing-grid"><span>▦</span><b>已有完整格子</b><small>沙滩 / 地砖 / 粉笔格</small></button>
+          <button class="choice" data-mode="border-only"><span>□</span><b>只有外框</b><small>内部没有格线</small></button>
+        </div>
+        <div class="field-row">
+          <label>地图尺寸</label>
+          <div class="segmented" id="sizeChoices"><button class="selected" data-size="3x3">3 × 3</button><button data-size="3x4">3 × 4</button><button data-size="3x5">3 × 5</button></div>
+        </div>
+        <div class="field-row" id="virtualGridRow" hidden>
+          <label>设置阶段显示辅助格线</label>
+          <label class="switch"><input type="checkbox" id="virtualGridToggle"><span></span></label>
+        </div>
+        <div class="field-row">
+          <label>玩家人数</label><div class="number-control"><button id="playersMinus">−</button><strong id="playersCount">4</strong><button id="playersPlus">+</button></div>
+        </div>
+        <div class="field-row">
+          <label>最大向前跳跃</label><div class="segmented compact" id="jumpChoices"><button data-jump="1">1 行</button><button class="selected" data-jump="2">2 行</button></div>
+        </div>
+        <div class="field-row">
+          <label>玩家之间可以讨论</label><label class="switch"><input type="checkbox" id="discussionToggle" checked><span></span></label>
+        </div>
+        <div class="hint">玩家只知道起点和终点。允许横移、前进和向前斜跳；不能回到已经经过的行。整排炸弹可以存在，但必须能通过跨行跳跃抵达终点。</div>
+      </div>
+      <div class="panel">
+        <h3>摄像头与地图校准</h3>
+        <p class="muted">请把手机横竖摆到你想使用的位置，并让整个现实地图都出现在画面中。拖动四个角，对准现实地图的四角。</p>
+        <div class="camera-stage setup-stage" id="setupStage">
+          <video id="setupVideo" autoplay muted playsinline></video>
+          <div class="camera-placeholder" id="setupPlaceholder"><span>◉</span><b>需要使用摄像头</b><small>允许 Safari 使用后置摄像头</small></div>
+          <svg id="calibrationSvg" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-label="地图四角校准">
+            <polygon id="calibrationPoly" points="120,100 880,100 880,600 120,600" />
+            <g id="calibrationHandles">
+              <circle data-corner="0" cx="120" cy="100" r="22"/><circle data-corner="1" cx="880" cy="100" r="22"/><circle data-corner="2" cx="880" cy="600" r="22"/><circle data-corner="3" cx="120" cy="600" r="22"/>
+            </g>
+            <g id="setupGridSvg"></g>
+          </svg>
+          <div class="camera-badge" id="cameraBadge">CAMERA OFF</div>
+        </div>
+        <div class="button-row"><button class="secondary" id="cameraStartBtn">开启摄像头</button><button class="secondary" id="resetCornersBtn">重置四角</button></div>
+        <div class="hint warning-hint">V1 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
+      </div>
+      <div class="button-row sticky-actions"><button class="secondary" data-back="homeScreen">取消</button><button class="primary" id="toMinesBtn">下一步：设置炸弹 →</button></div>
+    </section>
+
+    <section class="screen" id="minesScreen">
+      <div class="section-head"><button class="back" data-back="setupScreen">←</button><div><div class="eyebrow">MINEFIELD</div><h2>设置起点、终点和炸弹</h2></div></div>
+      <div class="panel">
+        <div class="field-row"><label>设置工具</label><div class="segmented tool-segment"><button class="selected" data-tool="start">🚩 起点</button><button data-tool="finish">🏁 终点</button><button data-tool="mine">💣 炸弹</button><button data-tool="erase">橡皮擦</button></div></div>
+        <p class="muted" id="toolHint">先点击一个格子设置起点。起点默认在第一行。</p>
+        <div class="map-editor-wrap"><div class="map-editor" id="mapEditor"></div></div>
+        <div class="map-legend"><span>🚩 起点</span><span>🏁 终点</span><span>💣 未触发</span><span>💥 已触发</span></div>
+      </div>
+      <div class="panel">
+        <h3>布雷方式</h3>
+        <div class="button-row"><button class="secondary" id="randomMinesBtn">✦ 随机布雷</button><button class="secondary" id="clearMinesBtn">清空炸弹</button></div>
+        <p class="muted" id="randomHint">随机布雷仅在有明确格线（现实格线或设置阶段辅助格线）时开放。</p>
+        <div class="field-row"><label>随机炸弹数量</label><div class="number-control"><button id="mineMinus">−</button><strong id="mineCount">3</strong><button id="minePlus">+</button></div></div>
+        <button class="secondary full" id="validateBtn">检查地图是否可通关</button>
+        <div class="validation-result" id="validationResult">尚未检查地图</div>
+      </div>
+      <div class="button-row sticky-actions"><button class="secondary" data-back="setupScreen">上一步</button><button class="primary" id="readyBtn" disabled>锁定地图并继续 →</button></div>
+    </section>
+
+    <section class="screen" id="readyScreen">
+      <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">READY TO PLAY</div><h2>准备开局</h2></div></div>
+      <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>请确认现实中的起点和终点标记清楚。玩家不要查看主持人屏幕。</p><div class="summary-grid" id="readySummary"></div></div>
+      <div class="panel"><h3>录像说明</h3><p class="muted">开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像保存在本机，不会上传。</p><div class="hint warning-hint">请保持 Safari 在前台、不要锁屏。首次使用请先测试 10 秒录像，确认 iPhone 支持合成录制和保存。</div></div>
+      <button class="primary big full" id="startGameBtn">● 开始游戏并录像</button>
+    </section>
+
+    <section class="screen live-screen" id="liveScreen">
+      <div class="live-top"><div><div class="eyebrow">LIVE HOST VIEW</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span class="rec-dot"></span><span id="recStatus">REC</span><small id="elapsed">00:00</small></div></div>
+      <div class="camera-stage live-stage" id="liveStage">
+        <video id="liveVideo" autoplay muted playsinline></video>
+        <canvas id="liveCanvas"></canvas>
+        <div class="camera-placeholder" id="livePlaceholder"><b>摄像头未启动</b></div>
+        <div class="tap-tip" id="tapTip">点击炸弹或终点</div>
+      </div>
+      <div class="live-controls">
+        <div class="live-actions"><button class="secondary" id="pauseBtn">Ⅱ 暂停</button><button class="secondary" id="recalibrateBtn">⌖ 重新校准</button><button class="danger-outline" id="endGameBtn">结束</button></div>
+        <div class="player-strip" id="playerStrip"></div>
+      </div>
+      <div class="host-note" id="hostNote">主持人视角：炸弹位置可见，玩家不要看屏幕。</div>
+    </section>
+
+    <section class="screen" id="pausedScreen">
+      <div class="paused-content"><div class="pause-icon">Ⅱ</div><h1>游戏已暂停</h1><p>确认摄像头重新对准现实地图后再继续。</p><button class="primary full" id="resumeBtn">继续游戏</button><button class="secondary full" id="pausedRecalibrateBtn">重新校准</button><button class="text-button" id="pausedEndBtn">结束本局</button></div>
+    </section>
+
+    <section class="screen" id="resultScreen">
+      <div class="result-hero"><div class="result-emoji" id="resultEmoji">🏆</div><div class="eyebrow">GAME FINISHED</div><h1 id="resultTitle">PLAYER 1 WIN!</h1><p id="resultSubtitle">精彩的一局！</p></div>
+      <div class="summary-grid result-summary" id="resultSummary"></div>
+      <div class="panel"><h3>游戏录像</h3><video id="recordedPreview" controls playsinline></video><p class="muted" id="recordingMessage">录像已生成，保存在当前设备内存中。请保存到照片或文件。</p><div class="button-row"><button class="primary" id="saveVideoBtn">↓ 保存 / 分享视频</button><button class="secondary" id="newRoundBtn">再玩一局</button></div></div>
+      <button class="text-button full" id="homeBtn">返回首页</button>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
+  <script src="app.js"></script>
+</body>
+</html>

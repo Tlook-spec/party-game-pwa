@@ -1,0 +1,121 @@
+(() => {
+  'use strict';
+  const $ = (s, root=document) => root.querySelector(s);
+  const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+  const state = {
+    rows:3, cols:3, mapMode:'existing-grid', virtualGrid:false, players:4, maxJump:2, discussion:true,
+    start:0, finish:8, mines:new Set(), triggered:new Set(), tool:'start', corners:[{x:.12,y:.14},{x:.88,y:.14},{x:.88,y:.86},{x:.12,y:.86}],
+    stream:null, recorder:null, chunks:[], recordingBlob:null, recordingUrl:null, recordingStarted:0, elapsedTimer:null,
+    events:[], playerStates:[], currentPlayer:0, playerPositions:[], playerVisited:[], finishing:false, gameStatus:'setup', homography:null, validation:null, lastEvent:null,
+    canvas:null, ctx:null, raf:null, flashUntil:0, flashText:'', safeUntil:0, gameStartedAt:0, cameraReady:false, locked:false
+  };
+  const screens=['homeScreen','setupScreen','minesScreen','readyScreen','liveScreen','pausedScreen','resultScreen'];
+  function showScreen(id){document.body.classList.toggle('live',id==='liveScreen');document.body.classList.toggle('recal',id==='setupScreen'&&state.gameStatus==='paused');if(id==='homeScreen')release();screens.forEach(x=>$('#'+x).classList.toggle('active',x===id));window.scrollTo(0,0);}
+  function toast(msg){const el=$('#toast');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2300);}
+  function log(type,payload={}){state.events.push({type,at:Date.now(),player:state.currentPlayer+1,...payload});}
+  function idx(r,c){return r*state.cols+c;} function rc(i){return {r:Math.floor(i/state.cols),c:i%state.cols};}
+  function updateSetupGrid(){const g=$('#setupGridSvg');g.innerHTML='';if(!state.virtualGrid)return;
+    state.homography=getHomography();
+    if(!state.homography)return;
+    function line(a,b){
+      const l=document.createElementNS('http://www.w3.org/2000/svg','line');
+      for(const [k,v] of Object.entries({x1:a.x*1000,y1:a.y*700,x2:b.x*1000,y2:b.y*700,stroke:'#b9f36a','stroke-width':3}))l.setAttribute(k,v);
+      g.append(l)
+    }
+    for(let r=1;r<state.rows;r++)line(project(0,r/state.rows),project(1,r/state.rows))
+    for(let c=1;c<3;c++)line(project(c/3,0),project(c/3,1))
+  }
+  function renderEditor(){const el=$('#mapEditor');el.style.gridTemplateColumns=`repeat(${state.cols},1fr)`;el.innerHTML='';for(let i=0;i<state.rows*state.cols;i++){const b=document.createElement('button');b.className='cell';b.dataset.cell=i;const r=rc(i);if(i===state.start){b.textContent='🚩';b.classList.add('start')}else if(i===state.finish){b.textContent='🏁';b.classList.add('finish')}else if(state.triggered.has(i)){b.textContent='💥';b.classList.add('triggered')}else if(state.mines.has(i)){b.textContent='💣';b.classList.add('mine')}else b.textContent='·';b.addEventListener('click',()=>editCell(i));el.append(b)}$('#mineCount').textContent=state.mines.size||'0';$('#randomHint').textContent=(state.mapMode==='existing-grid'||state.virtualGrid)?'已有明确格线：可以手工布雷或随机布雷。':'没有内部格线：只能手工布雷；随机布雷已关闭。';$('#randomMinesBtn').disabled=!(state.mapMode==='existing-grid'||state.virtualGrid);}
+  function editCell(i){if(state.tool==='start'){if(rc(i).r!==0){toast('起点请选择第一行');return}if(state.mines.has(i)||i===state.finish){toast('起点不能与终点或炸弹重合');return}state.start=i}
+    else if(state.tool==='finish'){if(rc(i).r!==state.rows-1){toast('终点请选择最后一行');return}if(state.mines.has(i)||i===state.start){toast('终点不能与起点或炸弹重合');return}state.finish=i}
+    else if(state.tool==='mine'){if(i===state.start||i===state.finish){toast('起点和终点不能布雷');return}state.mines.has(i)?state.mines.delete(i):state.mines.add(i)}
+    else {if(i===state.start)state.start=-1;else if(i===state.finish)state.finish=-1;else state.mines.delete(i)}
+    state.validation=null;$('#readyBtn').disabled=true;$('#validationResult').className='validation-result';$('#validationResult').textContent='地图已修改，请重新检查';renderEditor();}
+  function neighbors(i){const {r,c}=rc(i),out=[];for(const dc of [-1,1]){const nc=c+dc;if(nc>=0&&nc<state.cols)out.push(idx(r,nc))}for(let dr=1;dr<=state.maxJump;dr++){for(let dc=-dr;dc<=dr;dc++){const nr=r+dr,nc=c+dc;if(nr<state.rows&&nc>=0&&nc<state.cols)out.push(idx(nr,nc));}}return out;}
+  function findPath(){if(state.start<0||state.finish<0)return null;const q=[[state.start]],seen=new Set([state.start]);while(q.length){const path=q.shift(),last=path[path.length-1];if(last===state.finish)return path;for(const n of neighbors(last)){if(!seen.has(n)&&!state.mines.has(n)){seen.add(n);q.push([...path,n])}}}return null;}
+  function validate(){const path=findPath();state.validation=path;const box=$('#validationResult');if(path){box.className='validation-result ok';box.textContent=`✓ 路线检查通过。找到一条 ${path.length-1} 步的安全路线。`;$('#readyBtn').disabled=false;return true}else{box.className='validation-result bad';box.textContent='✕ 当前地图没有安全路线，请移除或移动炸弹。';$('#readyBtn').disabled=true;return false}}
+  function randomMines(){if(!(state.mapMode==='existing-grid'||state.virtualGrid)){toast('没有明确格线时只能手工布雷');return}const original=state.mines;const count=Math.min(Number($('#mineCount').textContent)||3,state.rows*state.cols-2);const eligible=Array.from({length:state.rows*state.cols},(_,i)=>i).filter(i=>i!==state.start&&i!==state.finish);let chosen=null;for(let attempt=0;attempt<600;attempt++){const shuffled=[...eligible].sort(()=>Math.random()-.5);const mines=new Set(shuffled.slice(0,count));state.mines=mines;if(findPath()){chosen=mines;break}}if(!chosen){state.mines=original;toast('无法生成可通关地图，请减少炸弹数量');return}state.mines=chosen;state.validation=null;$('#readyBtn').disabled=true;renderEditor();validate();toast('已生成可通关雷区');}
+  // Projective transform: map normalized board coordinates to the calibrated camera quadrilateral.
+  function solveLinear(A,b){const n=b.length;A=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let max=i;for(let j=i+1;j<n;j++)if(Math.abs(A[j][i])>Math.abs(A[max][i]))max=j;[A[i],A[max]]=[A[max],A[i]];const p=A[i][i];if(Math.abs(p)<1e-10)return null;for(let k=i;k<=n;k++)A[i][k]/=p;for(let j=0;j<n;j++){if(j===i)continue;const f=A[j][i];for(let k=i;k<=n;k++)A[j][k]-=f*A[i][k]}}return A.map(r=>r[n]);}
+  function getHomography(){
+    if(state.corners.some((a,i,p)=>{
+      const b=p[(i+1)%4],c=p[(i+2)%4];
+      return (b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x)<.015
+    }))return null;
+const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=0;i<4;i++){const [x,y]=src[i],{x:u,y:v}=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}const h=solveLinear(A,b);return h?[...h,1]:null;}
+  function project(u,v){const h=state.homography;if(!h)return{x:u,y:v};const d=h[6]*u+h[7]*v+1;return{x:(h[0]*u+h[1]*v+h[2])/d,y:(h[3]*u+h[4]*v+h[5])/d};}
+  function inversePoint(px,py){const p=state.corners; // inverse homography by solving destination->unit square
+    const src=p.map(q=>[q.x,q.y]),dst=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],A=[],b=[];for(let i=0;i<4;i++){const [x,y]=src[i],{x:u,y:v}=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}const h=solveLinear(A,b);if(!h)return null;const d=h[6]*px+h[7]*py+1;if(Math.abs(d)<1e-8)return null;return{x:(h[0]*px+h[1]*py+h[2])/d,y:(h[3]*px+h[4]*py+h[5])/d};}
+  function updateCornersSvg(){const pts=state.corners.map(p=>`${p.x*1000},${p.y*700}`).join(' ');$('#calibrationPoly').setAttribute('points',pts);$$('#calibrationHandles circle').forEach((c,i)=>{c.setAttribute('cx',state.corners[i].x*1000);c.setAttribute('cy',state.corners[i].y*700)});updateSetupGrid();}
+  let dragCorner=-1;const svg=$('#calibrationSvg');svg.addEventListener('pointerdown',e=>{const c=e.target.closest('circle[data-corner]');if(!c)return;dragCorner=Number(c.dataset.corner);svg.setPointerCapture(e.pointerId)});svg.addEventListener('pointermove',e=>{if(dragCorner<0)return;const r=svg.getBoundingClientRect();state.corners[dragCorner]={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};updateCornersSvg()});svg.addEventListener('pointerup',()=>dragCorner=-1);svg.addEventListener('pointercancel',()=>dragCorner=-1);
+  async function startCamera(){try{if(!navigator.mediaDevices?.getUserMedia)throw new Error('当前浏览器不支持摄像头访问，请使用 HTTPS 下的 Safari。');if(state.stream)state.stream.getTracks().forEach(t=>t.stop());state.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});$('#setupVideo').srcObject=state.stream;$('#liveVideo').srcObject=state.stream;await $('#setupVideo').play();$('#setupStage').style.aspectRatio=$('#setupVideo').videoWidth+'/'+$('#setupVideo').videoHeight;$('#setupPlaceholder').style.display='none';$('#livePlaceholder').style.display='none';$('#cameraBadge').textContent='CAMERA READY';state.cameraReady=true;toast('摄像头已开启');}catch(e){toast(e.message||'无法开启摄像头');}}
+  function setupVideoRect(){const v=$('#setupVideo'),r=v.getBoundingClientRect();return r}
+  function setupCanvas(){const v=$('#liveVideo'),c=$('#liveCanvas');const w=v.videoWidth||1280,h=v.videoHeight||720;c.width=w;c.height=h;c.style.aspectRatio=w+'/'+h;state.canvas=c;state.ctx=c.getContext('2d');}
+  function drawLive(){if(!state.ctx)return;const c=state.canvas,ctx=state.ctx,v=$('#liveVideo'),w=c.width,h=c.height;if(v.readyState>=2){ctx.drawImage(v,0,0,w,h)}else{ctx.fillStyle='#101827';ctx.fillRect(0,0,w,h)}
+    // Overlay mine icons in host view; they are not shown on the real ground or to players.
+    for(const i of [state.start,state.finish,...state.mines]){const {r,c:col}=rc(i),p=project((col+.5)/state.cols,(r+.5)/state.rows),x=p.x*w,y=p.y*h;ctx.save();ctx.font=`${Math.max(26,Math.min(w,h)*.055)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=10;ctx.fillText(i===state.start?"🚩":i===state.finish?"🏁":state.triggered.has(i)?'💥':'💣',x,y);ctx.restore()}
+    ctx.save()
+    ctx.font='bold '+Math.round(Math.min(w,h)*.047)+'px system-ui'
+    ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=7
+    ctx.fillText('P'+(state.currentPlayer+1)+'  '+state.playerStates[state.currentPlayer].toUpperCase(),w*.03,h*.07)
+    if(state.finishing){ctx.textAlign='center';ctx.fillText($('#resultTitle').textContent+'  ·  '+state.triggered.size+' 💥',w/2,h*.88)}
+    ctx.restore()
+    if(state.flashUntil>Date.now()){ctx.save();ctx.fillStyle='rgba(255,50,50,.2)';ctx.fillRect(0,0,w,h);ctx.font=`900 ${Math.max(48,w*.12)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#a71920';ctx.shadowBlur=24;ctx.fillStyle='#fff';ctx.fillText(state.flashText,w/2,h/2);ctx.restore()}
+    if(state.safeUntil>Date.now()){ctx.save();ctx.font=`900 ${Math.max(30,w*.07)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#b9f36a';ctx.fillText('SAFE ✓',w/2,h*.18);ctx.restore()}
+    if(state.gameStatus==='paused'){ctx.fillStyle='#0009';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.font=`bold ${Math.max(30,w*.06)}px system-ui`;ctx.textAlign='center';ctx.fillText('PAUSED',w/2,h/2)}
+    state.raf=requestAnimationFrame(drawLive)}
+  function cellAtCanvasTap(e){const rect=$('#liveCanvas').getBoundingClientRect();const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;const uv=inversePoint(x,y);if(!uv||uv.x<0||uv.x>=1||uv.y<0||uv.y>=1)return null;const col=Math.floor(uv.x*state.cols),r=Math.floor(uv.y*state.rows);return idx(r,col)}
+  function flash(text){state.flashText=text;state.flashUntil=Date.now()+800;const el=$('#eventFlash');$('#eventFlashText').textContent=text;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),700)}
+  function renderPlayers(){const strip=$('#playerStrip');strip.innerHTML='';state.playerStates.forEach((p,i)=>{const s=document.createElement('span');s.className='player-chip'+(i===state.currentPlayer?' current':'')+(p==='out'?' out':'');s.textContent=`P${i+1} ${p==='out'?'OUT':p==='winner'?'WIN':i===state.currentPlayer?'NOW':'WAIT'}`;strip.append(s)})}
+  function updateLivePlayer(){const p=state.currentPlayer+1;$('#livePlayer').textContent=`PLAYER ${p}`;renderPlayers()}
+  function nextPlayer(){let n=state.currentPlayer+1;while(n<state.playerStates.length&&state.playerStates[n]!=='waiting')n++;if(n>=state.playerStates.length){finishGame(null);return}state.currentPlayer=n;state.playerStates[n]='playing';state.playerPositions[n]=state.start;state.playerVisited[n]=new Set([state.start]);updateLivePlayer();log('PlayerStart')}
+  function finishGame(winner){if(state.finishing)return;state.finishing=true;state.gameStatus='finished';log(winner!==null?'Winner':'GameEnd',{winner:winner!==null?winner+1:null});const duration=Math.max(0,Math.round((Date.now()-state.gameStartedAt)/1000));$('#resultEmoji').textContent=winner!==null?'🏆':'🎮';$('#resultTitle').textContent=winner!==null?`PLAYER ${winner+1} WIN!`:'GAME OVER';$('#resultSubtitle').textContent=winner!==null?'第一个成功抵达终点的人获胜！':'所有玩家都已出局。';$('#resultSummary').innerHTML=`<div><b>${state.playerStates.length}</b><small>玩家人数</small></div><div><b>${state.triggered.size}</b><small>触发炸弹</small></div><div><b>${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}</b><small>游戏时长</small></div>`;setTimeout(()=>{if(state.recorder&&state.recorder.state!=='inactive')state.recorder.stop();if(state.raf)cancelAnimationFrame(state.raf);if(state.elapsedTimer)clearInterval(state.elapsedTimer);release();showScreen('resultScreen')},1300);}
+  function outControls(out){
+    $('#pauseBtn').textContent=out?'撤销误点':'Ⅱ 暂停'
+    $('#recalibrateBtn').textContent=out?(state.currentPlayer+1===state.players?'结束本轮':'下一位玩家'):'重新校准'
+    $('#tapTip').textContent=out?'已出局 · 请交接':'点击炸弹或终点，安全步可省略'
+  }
+  function handleTap(e){if(state.gameStatus!=='playing')return;const i=cellAtCanvasTap(e);if(i===null){toast('点击位置不在地图外框内');return}const {r,c}=rc(i);const current=state.playerPositions[state.currentPlayer];if(i===current){toast('玩家已经在这个位置');return}if(!state.mines.has(i)&&i!==state.finish&&!neighbors(current).includes(i)){toast('这一步不符合规则：不能回到前面的行，最多向前跨 '+state.maxJump+' 行');return}if(state.playerVisited[state.currentPlayer]?.has(i)){toast('不能重复踩已经走过的格子');return}log('HostCellSelected',{row:r,col:c});if(state.mines.has(i)){state.gameStatus='out';state.wasHit=state.triggered.has(i);state.hit=i;state.triggered.add(i);state.playerStates[state.currentPlayer]='out';log('MineTriggered',{row:r,col:c});log('PlayerOut',{row:r,col:c});flash('BOOM!');toast(`Player ${state.currentPlayer+1} OUT`);renderPlayers();outControls(true)}else if(i===state.finish){state.playerStates[state.currentPlayer]='winner';state.playerPositions[state.currentPlayer]=i;flash('WIN!');finishGame(state.currentPlayer)}else{state.playerPositions[state.currentPlayer]=i;state.playerVisited[state.currentPlayer].add(i);state.safeUntil=Date.now()+650;toast('SAFE ✓');}}
+  function startRecording(){return new Promise(resolve=>{try{const canvas=$('#liveCanvas');if(!canvas.captureStream||!window.MediaRecorder){toast('此浏览器不支持合成录像，将以无录像模式继续游戏');$('#recStatus').textContent='NO REC';resolve(false);return}const stream=canvas.captureStream(25);let mime='';for(const m of ['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported(m)){mime=m;break}state.chunks=[];state.recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:undefined);state.recorder.onerror=()=>{$('#recStatus').textContent='录像中断';toast('录像中断')};state.recorder.ondataavailable=e=>{if(e.data&&e.data.size)state.chunks.push(e.data)};state.recorder.onstop=()=>{const type=state.recorder.mimeType||'video/webm';state.recordingBlob=new Blob(state.chunks,{type});if(state.recordingUrl)URL.revokeObjectURL(state.recordingUrl);state.recordingUrl=URL.createObjectURL(state.recordingBlob);const preview=$('#recordedPreview');preview.src=state.recordingUrl;$('#recordingMessage').textContent=`录像已生成（${(state.recordingBlob.size/1024/1024).toFixed(1)} MB）。如果 iPhone 无法直接保存，请使用分享按钮或在 Safari 中打开。`;};state.recorder.start(1000);resolve(true)}catch(e){console.error(e);toast('录像启动失败，游戏仍可继续');$('#recStatus').textContent='NO REC';resolve(false)}})}
+  function release(){
+    state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;state.cameraReady=false
+    $('#setupPlaceholder').style.display='';$('#cameraBadge').textContent='CAMERA OFF'
+  }
+  async function beginGame(){
+    if(state.gameStatus==='playing')return
+    outControls(false);state.recorder=null;state.recordingBlob=null;$('#recordedPreview').removeAttribute('src')
+    $('#recordingMessage').textContent='等待录像生成，若未录制则无视频。'
+if(!state.cameraReady){await startCamera();if(!state.cameraReady)return}state.homography=getHomography();if(!state.homography){toast('地图校准失败，请重置四角');return}setupCanvas();state.triggered.clear();state.playerStates=Array.from({length:state.players},(_,i)=>i===0?'playing':'waiting');state.playerPositions=Array.from({length:state.players},()=>state.start);state.playerVisited=Array.from({length:state.players},()=>new Set([state.start]));state.finishing=false;state.currentPlayer=0;state.events=[];state.gameStatus='playing';state.gameStartedAt=Date.now();log('GameStart');showScreen('liveScreen');$('#liveVideo').play().catch(()=>{});drawLive();const recorded=await startRecording();$('#recStatus').textContent=recorded?'REC':'NO REC';updateLivePlayer();state.elapsedTimer=setInterval(()=>{const s=Math.floor((Date.now()-state.gameStartedAt)/1000);$('#elapsed').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`},500);$('#liveCanvas').removeEventListener('pointerup',handleTap);$('#liveCanvas').addEventListener('pointerup',handleTap);}
+  function pauseGame(){if(state.gameStatus!=='playing')return;state.gameStatus='paused';log('GamePaused');showScreen('pausedScreen')}
+  function resumeGame(){if(state.gameStatus!=='paused')return;state.gameStatus='playing';log('GameResumed');showScreen('liveScreen');$('#liveCanvas').removeEventListener('pointerup',handleTap);$('#liveCanvas').addEventListener('pointerup',handleTap);}
+  function doRecalibrate(){if(state.gameStatus==='playing'){state.gameStatus='paused';log('GamePaused')}showScreen('setupScreen');$('#toMinesBtn').textContent='返回游戏（保留当前进度）';$('#toMinesBtn').dataset.recal='1';toast('请重新对准地图并拖动四角；炸弹和玩家状态不会改变')}
+  function saveVideo(){if(!state.recordingBlob){toast('没有可保存的录像');return}const file=new File([state.recordingBlob],`party-game-${Date.now()}.${state.recordingBlob.type.includes('mp4')?'mp4':'webm'}`,{type:state.recordingBlob.type});if(navigator.canShare?.({files:[file]})&&navigator.share){navigator.share({files:[file],title:'Party Game 游戏录像'}).catch(()=>{})}else{const a=document.createElement('a');a.href=state.recordingUrl;a.download=file.name;document.body.append(a);a.click();a.remove();toast('已尝试下载录像；请检查“文件”或下载列表。')}}
+  // UI wiring
+  $('#newGameBtn').onclick=()=>{state.mines.clear();state.triggered.clear();state.start=0;state.finish=state.rows*state.cols-1;state.validation=null;showScreen('setupScreen');renderEditor();updateCornersSvg()};$$('[data-back]').forEach(b=>b.onclick=()=>showScreen(b.dataset.back));
+  $$('#mapModeChoices .choice').forEach(b=>b.onclick=()=>{ $$('#mapModeChoices .choice').forEach(x=>x.classList.toggle('selected',x===b));state.mapMode=b.dataset.mode;$('#virtualGridRow').hidden=state.mapMode!=='border-only';state.virtualGrid=false;$('#virtualGridToggle').checked=false;updateSetupGrid();renderEditor()});
+  $$('#sizeChoices button').forEach(b=>b.onclick=()=>{$$('#sizeChoices button').forEach(x=>x.classList.toggle('selected',x===b));const [c,r]=b.dataset.size.split('x').map(Number);state.cols=c;state.rows=r;state.start=0;state.finish=state.rows*state.cols-1;state.mines.clear();state.validation=null;renderEditor();updateSetupGrid()});
+  $('#virtualGridToggle').onchange=e=>{state.virtualGrid=e.target.checked;updateSetupGrid();renderEditor()};$('#playersMinus').onclick=()=>{state.players=Math.max(2,state.players-1);$('#playersCount').textContent=state.players};$('#playersPlus').onclick=()=>{state.players=Math.min(8,state.players+1);$('#playersCount').textContent=state.players};
+  $$('#jumpChoices button').forEach(b=>b.onclick=()=>{$$('#jumpChoices button').forEach(x=>x.classList.toggle('selected',x===b));state.maxJump=Number(b.dataset.jump)});$('#discussionToggle').onchange=e=>state.discussion=e.target.checked;
+  $('#cameraStartBtn').onclick=startCamera;$('#resetCornersBtn').onclick=()=>{state.corners=[{x:.12,y:.14},{x:.88,y:.14},{x:.88,y:.86},{x:.12,y:.86}];updateCornersSvg()};
+  $('#toMinesBtn').onclick=()=>{if(!getHomography())return toast('请重新对准四角，避免交叉');if($('#toMinesBtn').dataset.recal==='1'){state.homography=getHomography();$('#toMinesBtn').dataset.recal='';$('#toMinesBtn').textContent='下一步：设置炸弹 →';resumeGame();return}if(!state.cameraReady){toast('请先开启摄像头并完成校准');return}state.homography=getHomography();showScreen('minesScreen');renderEditor()};
+  $$('.tool-segment button').forEach(b=>b.onclick=()=>{$$('.tool-segment button').forEach(x=>x.classList.toggle('selected',x===b));state.tool=b.dataset.tool;$('#toolHint').textContent=({start:'点击第一行的格子设置起点。',finish:'点击最后一行的格子设置终点。',mine:'点击格子添加或移除炸弹。',erase:'点击格子清除该位置的设置。'})[state.tool]});
+  $('#mineMinus').onclick=()=>{$('#mineCount').textContent=Math.max(1,(Number($('#mineCount').textContent)||3)-1)};$('#minePlus').onclick=()=>{$('#mineCount').textContent=Math.min(state.rows*state.cols-2,(Number($('#mineCount').textContent)||3)+1)};$('#randomMinesBtn').onclick=randomMines;$('#clearMinesBtn').onclick=()=>{state.mines.clear();state.validation=null;$('#readyBtn').disabled=true;renderEditor()};$('#validateBtn').onclick=validate;
+  $('#readyBtn').onclick=()=>{if(!validate())return;state.locked=true;$('#readySummary').innerHTML=`<div><b>${state.rows}×${state.cols}</b><small>地图尺寸</small></div><div><b>${state.mines.size}</b><small>隐藏炸弹</small></div><div><b>${state.players}</b><small>玩家人数</small></div>`;showScreen('readyScreen')};
+  $('#startGameBtn').onclick=beginGame;$('#pauseBtn').onclick=()=>{
+    if(state.gameStatus!=='out')return pauseGame()
+    if(!state.wasHit)state.triggered.delete(state.hit)
+    state.playerStates[state.currentPlayer]='playing'; state.gameStatus='playing';state.flashUntil=0;log('Undo');renderPlayers();outControls(false)
+  }
+  $('#resumeBtn').onclick=resumeGame
+  $('#recalibrateBtn').onclick=()=>{
+    if(state.gameStatus!=='out')return doRecalibrate()
+    outControls(false);state.gameStatus='playing';nextPlayer()
+  };
+$('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');$('#toMinesBtn').textContent='返回游戏（保留当前进度）';$('#toMinesBtn').dataset.recal='1';toast('拖动四角重新校准，然后点击“返回游戏”')};$('#endGameBtn').onclick=()=>finishGame(null);$('#pausedEndBtn').onclick=()=>finishGame(null);$('#saveVideoBtn').onclick=saveVideo;$('#newRoundBtn').onclick=()=>{state.triggered.clear();state.playerStates=[];state.gameStatus='setup';showScreen('setupScreen')};$('#homeBtn').onclick=()=>showScreen('homeScreen');
+  // Keep app awake while playing where supported.
+  let wakeLock=null;document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&state.gameStatus==='playing'&&navigator.wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch{}}});
+  matchMedia('(orientation:landscape)').addEventListener('change',()=>{if(state.gameStatus==='playing')doRecalibrate()});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()})
+  updateCornersSvg();renderEditor();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>$('#offlinePill').textContent='离线可用').catch(()=>{});
+  window.addEventListener('beforeunload',()=>{if(state.stream)state.stream.getTracks().forEach(t=>t.stop());if(state.raf)cancelAnimationFrame(state.raf)});
+})();

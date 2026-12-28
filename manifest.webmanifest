@@ -1,0 +1,15 @@
+{
+  "name": "Party Game - 真人扫雷",
+  "short_name": "Party Game",
+  "description": "线下聚会真人扫雷游戏",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1220",
+  "theme_color": "#101827",
+  "icons": [
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png"}
+  ]
+}
