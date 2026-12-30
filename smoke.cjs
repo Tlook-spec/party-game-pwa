@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const elements={}
-function el(s){return elements[s]??={style:{},dataset:{},classList:{toggle(){},remove(){},add(){}},append(){},addEventListener(){},setAttribute(){},querySelector:el,querySelectorAll:()=>[],getBoundingClientRect:()=>({width:W,height:H,left:0,top:0})}}
+function el(s){return elements[s]??={style:{},dataset:{},classList:{toggle(){},remove(){},add(){}},append(){},addEventListener(name,fn){this[name]=fn},setAttribute(){},querySelector:el,querySelectorAll:()=>[],getBoundingClientRect:()=>({width:W,height:H,left:0,top:0})}}
 let W,H,api;global.window=global;global.document=el('doc');global.matchMedia=()=>document;global.addEventListener=()=>{};global.scrollTo=()=>{};global.setTimeout=()=>{}
 document.createElement=el;document.createElementNS=(_,tag)=>el(tag)
 global.navigator??={}
@@ -13,7 +13,7 @@ const saved=new Map()
 global.localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)}
 const loadLocale=()=>eval(fs.readFileSync('locale.js','utf8')+'\nlocale')
 const locale=loadLocale()
-eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap,selectTool,editCell,validate,updateTarget,crop,drawBoard,beginCapture,resetChoice,discardClip};\n  // UI wiring'))
+eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,boardGrid,cellCenter,openFrame,findPath,getHomography,project,cellAtCanvasTap,handleTap,selectTool,editCell,validate,updateTarget,crop,drawBoard,beginCapture,resetChoice,discardClip};\n  // UI wiring'))
 let {state:s,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap}=api
 s.corners=[{x:.2,y:.14},{x:.8,y:.12},{x:.94,y:.92},{x:.05,y:.8}]
 s.homography=getHomography()
@@ -192,19 +192,91 @@ el('#testSound').onclick()
 assert.equal(cues.at(-1),'start')
 assert.equal(el('#testStatus').hidden,false)
 assert.equal(saved.get('party-sound'),'on')
-el('#liveSound').onclick()
+const html=fs.readFileSync('index.html','utf8')
+const setup=html.match(/<section[^>]*id="setupScreen"[^>]*>([\s\S]*?)<\/section>/)[1]
+for(const id of ['soundToggle','testSound']){
+  assert.equal(html.split('id="'+id+'"').length,2)
+  assert.ok(setup.includes('id="'+id+'"'))
+}
+assert.doesNotMatch(html,/readyTest|liveSound|homeSound/)
+el('#soundToggle').checked=false
+el('#soundToggle').onchange()
 assert.equal(saved.get('party-sound'),'off')
-assert.equal(el('#soundToggle').checked,false)
-assert.match(el('#homeSound').textContent,/已关/)
-el('#homeSound').onclick()
+assert.match(el('#testSound').textContent,/开启并试听/)
+el('#testSound').onclick()
 assert.equal(el('#soundToggle').checked,true)
-assert.match(el('#liveSound').textContent,/音效开/)
+assert.equal(saved.get('party-sound'),'on')
 el('#enBtn').onclick()
-assert.match(el('#homeSound').textContent,/Sound on/)
-el('#readyTest').onclick()
-assert.equal(el('#readyTestStatus').hidden,false)
-assert.equal(cues.at(-1),'start')
-console.log('PASS home test, ready test, live switch, stored preference, language')
+assert.match(el('#testSound').textContent,/Test Start/)
+console.log('PASS setup only sound switch, test, stored preference, language')
+
+global.requestAnimationFrame=()=>1
+global.cancelAnimationFrame=()=>{}
+el('#calibrationSvg').setPointerCapture=()=>{}
+el('#setupVideo').play=async()=>{}
+el('#setupVideo').videoWidth=720
+el('#previewFrame').getContext=()=>({})
+function pointer(type,u,v){
+  const p=project(u,v)
+  el('#calibrationSvg')[type]({pointerId:1,clientX:p.x*W,clientY:p.y*H})
+}
+function dragLine(a,b){
+  pointer('pointerdown',...a)
+  pointer('pointermove',...b)
+  pointer('pointerup',...b)
+}
+function tapAt(u,v){
+  const p=project(u,v)
+  return cellAtCanvasTap({clientX:p.x*W,clientY:p.y*H})
+}
+const approx=(x,y)=>assert.ok(Math.abs(x-y)<1e-6,x+' != '+y)
+Object.assign(s,{gameStatus:'setup',mapMode:'existing-grid',virtualGrid:true})
+for([W,H] of [[390,740],[744,350]])for(s.rows of [3,4,5]){
+  api.boardGrid()
+  api.openFrame()
+  el('#gridReset').onclick()
+  const lines=api.boardGrid()
+  assert.equal(el('#gridReset').hidden,false)
+  assert.equal(tapAt(.4,.05),1)
+  dragLine([1/3,.5/s.rows],[.48,.5/s.rows])
+  approx(lines.x[1][0],.48);approx(lines.x[1][1],.48)
+  assert.equal(tapAt(.4,.05),0)
+  dragLine([.48,1],[.25,1])
+  approx(lines.x[1][0],.48);approx(lines.x[1][1],.25)
+  assert.equal(tapAt(.4,.95),3*s.rows-2)
+  dragLine([.53,1/s.rows],[.53,1.3/s.rows])
+  approx(lines.y[1][0],1.3/s.rows);approx(lines.y[1][1],1.3/s.rows)
+  dragLine([0,1.3/s.rows],[0,.8/s.rows])
+  approx(lines.y[1][0],.8/s.rows)
+  assert.equal(tapAt(.03,1/s.rows),3)
+  assert.equal(tapAt(.94,1/s.rows),2)
+  dragLine([.48,0],[.95,0])
+  approx(lines.x[1][0],2/3-.065)
+  el('#frameDone').onclick()
+  const paths=[]
+  api.drawBoard({save(){},restore(){},beginPath(){},stroke(){},moveTo(x,y){paths.push([x,y])},lineTo(){}},W,H)
+  const startOfVertical=project(lines.x[1][0],0)
+  approx(paths[4][0],W*startOfVertical.x);approx(paths[4][1],H*startOfVertical.y)
+  for(s.virtualGrid of [false,true])for(let i=0;i<s.rows*3;i++){
+    const {r,c}=rc(i),p=api.cellCenter(r,c)
+    assert.equal(cellAtCanvasTap({clientX:p.x*W,clientY:p.y*H}),i)
+  }
+  const corners=JSON.stringify(s.corners)
+  api.openFrame()
+  el('#gridReset').onclick()
+  approx(api.boardGrid().x[1][0],1/3)
+  assert.equal(JSON.stringify(s.corners),corners)
+  el('#frameBack').onclick()
+  approx(api.boardGrid().x[1][0],2/3-.065)
+  s.mapMode='border-only'
+  api.openFrame()
+  assert.equal(el('#gridReset').hidden,true)
+  dragLine([1/3,.5],[.45,.5])
+  approx(api.boardGrid().x[1][0],1/3)
+  el('#frameBack').onclick()
+  s.mapMode='existing-grid'
+}
+console.log('PASS divider drags, tilt, clamping, projected centers and taps, drawing, reset, cancel and border-only')
 const partyClips=eval(fs.readFileSync('audio-clips.js','utf8')+'\npartyClips')
 assert.match(fs.readFileSync('sw.js','utf8'),/audio-clips.js/)
 const audioStarts=[],direct=[]

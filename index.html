@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-version="1.6.1">
+<html lang="zh-CN" data-version="1.7">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=161" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.6.1</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.7</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -29,13 +29,6 @@
         <h1>真人扫雷<span>💣</span></h1>
         <p>一人拿手机当主持人，其他人凭记忆躲开炸弹，先到终点就赢。</p>
         <button class="primary big" id="newGameBtn">创建新游戏 <span>→</span></button>
-      </div>
-      <div class="sound-panel">
-        <div class="sound-row">
-          <button id="homeSound" class="sound-switch" aria-pressed="true">🔊 游戏音效已开</button>
-          <button id="testSound" class="listen">▶ 试听 Start</button>
-        </div>
-        <p id="testStatus" role="status" hidden></p>
       </div>
       <div class="feature-grid">
         <article><b>01</b><strong>现实格子</strong><small>优先使用沙滩、地砖或粉笔画好的格子</small></article>
@@ -56,7 +49,7 @@
       <div class="panel">
         <h3>现实场地</h3>
         <div class="choice-row" id="mapModeChoices">
-          <button class="choice selected" data-mode="existing-grid"><span>▦</span><b>已有完整格子</b><small>校准时对齐地面格线</small></button>
+          <button class="choice selected" data-mode="existing-grid"><span>▦</span><b>已有完整格子</b><small>校准时可拖动每条内格线</small></button>
           <button class="choice" data-mode="border-only"><span>□</span><b>只有外框</b><small>只对齐四角，开局自动补格</small></button>
         </div>
         <div class="field-row">
@@ -64,7 +57,7 @@
           <div class="segmented" id="sizeChoices"><button class="selected" data-size="3x3">3 × 3</button><button data-size="3x4">3 × 4</button><button data-size="3x5">3 × 5</button></div>
         </div>
         <div class="field-row" id="virtualGridRow">
-          <label for="virtualGridToggle">显示内部格线（含录像）</label>
+          <label for="virtualGridToggle">游戏和录像显示内格线</label>
           <label class="switch"><input type="checkbox" id="virtualGridToggle" checked><span></span></label>
         </div>
         <div class="field-row">
@@ -73,6 +66,12 @@
         <div class="field-row">
           <label>最大向前跳跃</label><div class="segmented compact" id="jumpChoices"><button data-jump="1">1 行</button><button class="selected" data-jump="2">2 行</button></div>
         </div>
+        <div class="sound-row">
+          <label for="soundToggle"><strong>游戏音效</strong><input type="checkbox" role="switch" id="soundToggle" autocomplete="off" checked></label>
+          <button id="testSound" class="listen">▶ 试听 Start</button>
+        </div>
+        <p id="testStatus" role="status" hidden></p>
+        <p class="sound-note">想听通过音效，请依次点每个落脚格。也可以只点炸弹和终点。录像始终无声。</p>
         <div id="soloHint" class="hint" hidden>单人挑战 · 同一张地图可反复尝试。每次踩雷计一次失败，直到通关。</div>
 
         <div class="hint">只许横移、前进或向前斜跳，不走回头路。选 2 行可跳过一整排，检查路线时也会按此规则计算。</div>
@@ -97,6 +96,7 @@
         <div id="frameTools" hidden>
           <button class="secondary" id="frameBack">返回</button>
           <button class="secondary" id="frameReset">重置四角</button>
+          <button class="secondary" id="gridReset">均分格线</button>
           <button class="primary" id="frameDone">确认范围</button>
         </div>
         </div>
@@ -132,12 +132,6 @@
       <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">第 3 步 / 共 3 步</div><h2>准备开局</h2></div></div>
       <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>告诉玩家起点和终点，别让他们看到屏幕。主持人看落点，手动点对应的格子。</p><div class="summary-grid" id="readySummary"></div></div>
       <div class="panel recording-choice">
-        <div class="sound-row">
-          <label for="soundToggle"><strong>游戏音效</strong><input type="checkbox" role="switch" id="soundToggle" autocomplete="off" checked></label>
-          <button id="readyTest" class="listen">▶ 试听 Start</button>
-        </div>
-        <p id="readyTestStatus" role="status" hidden></p>
-        <p>想听通过音效，请依次点每个落脚格。也可以只点炸弹和终点。录像始终无声。</p>
         <label for="recordToggle" class="record-row">
           <strong>本局录像</strong>
           <input id="recordToggle" type="checkbox" role="switch" autocomplete="off" aria-describedby="localNotice recordInfo">
@@ -155,7 +149,7 @@
     </section>
 
     <section class="screen live-screen" id="liveScreen">
-      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><button id="liveSound" class="sound-switch" aria-pressed="true">🔊 音效开</button><span id="recDot" class="rec-dot" hidden></span><span id="recStatus">未录制</span><small id="elapsed">00:00</small></div></div>
+      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span id="recDot" class="rec-dot" hidden></span><span id="recStatus">未录制</span><small id="elapsed">00:00</small></div></div>
       <div class="camera-stage live-stage" id="liveStage">
         <video id="liveVideo" autoplay muted playsinline></video>
         <canvas id="liveCanvas"></canvas>
@@ -190,10 +184,10 @@
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="locale.js?v=161"></script>
-  <script src="updates.js?v=161"></script>
-  <script src="audio-clips.js?v=161"></script>
-  <script src="sound.js?v=161"></script>
-  <script src="app.js?v=161"></script>
+  <script src="locale.js?v=17"></script>
+  <script src="updates.js?v=17"></script>
+  <script src="audio-clips.js?v=17"></script>
+  <script src="sound.js?v=17"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

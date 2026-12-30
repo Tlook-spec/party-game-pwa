@@ -17,16 +17,102 @@
   function toast(msg){clearTimeout(toastTimer);const el=$('#toast');el.textContent=msg;el.classList.add('show');toastTimer=setTimeout(()=>el.classList.remove('show'),2300);}
   function log(type,payload={}){state.events.push({type,at:Date.now(),player:state.currentPlayer+1,...payload});}
   function idx(r,c){return r*state.cols+c;} function rc(i){return {r:Math.floor(i/state.cols),c:i%state.cols};}
-  function updateSetupGrid(){const g=$('#setupGridSvg');g.innerHTML='';if(state.mapMode==='border-only'||!state.virtualGrid)return;
-    state.homography=getHomography();
-    if(!state.homography)return;
-    function line(a,b){
-      const l=document.createElementNS('http://www.w3.org/2000/svg','line');
-      for(const [k,v] of Object.entries({x1:a.x*1000,y1:a.y*700,x2:b.x*1000,y2:b.y*700,stroke:'#b9f36a','stroke-width':3}))l.setAttribute(k,v);
-      g.append(l)
+  // Each divider stores its two intercepts on opposite edges of the unit board.
+  // Use one geometry for the calibration overlay, video, markers and hit testing.
+  function evenGrid(){
+    const axis=n=>Array.from({length:n+1},(_,i)=>[i/n,i/n])
+    return {x:axis(state.cols),y:axis(state.rows)}
+  }
+  let layout=evenGrid(), uniform=evenGrid(), previousLayout, drag=null
+  function boardGrid(){
+    if(uniform.y.length!==state.rows+1||uniform.x.length!==state.cols+1){
+      uniform=evenGrid()
+      layout=evenGrid()
     }
-    for(let r=1;r<state.rows;r++)line(project(0,r/state.rows),project(1,r/state.rows))
-    for(let c=1;c<3;c++)line(project(c/3,0),project(c/3,1))
+    return state.mapMode==='existing-grid'?layout:uniform
+  }
+  function eachDivider(fn){
+    const grid=boardGrid()
+    for(const axis of ['x','y']){
+      const lines=grid[axis]
+      for(let i=1;i<lines.length-1;i++){
+        const [a,b]=lines[i]
+        if(axis==='x')fn(axis,i,a,0,b,1)
+        else fn(axis,i,0,a,1,b)
+      }
+    }
+  }
+  function cellCenter(r,c){
+    const grid=boardGrid()
+    // Intersect the halfway lines of this cell in board space.
+    const mid=(lines,i,end)=>(lines[i][end]+lines[i+1][end])/2
+    const x=mid(grid.x,c,0),dx=mid(grid.x,c,1)-x
+    const y=mid(grid.y,r,0),dy=mid(grid.y,r,1)-y
+    const u=(x+dx*y)/(1-dx*dy)
+    return project(u,y+dy*u)
+  }
+  function band(lines,value,along){
+    for(let i=1;i<lines.length;i++){
+      const [a,b]=lines[i]
+      if(value<a+(b-a)*along)return i-1
+    }
+    return lines.length-2
+  }
+  function updateSetupGrid(){
+    const g=$('#setupGridSvg')
+    g.innerHTML=''
+    if(state.mapMode!=='existing-grid')return
+    state.homography=getHomography()
+    if(!state.homography)return
+    const rect=$('#calibrationSvg').getBoundingClientRect()
+    const add=(tag,attrs)=>{
+      const node=document.createElementNS('http://www.w3.org/2000/svg',tag)
+      for(const [k,v] of Object.entries(attrs))node.setAttribute(k,v)
+      g.append(node)
+    }
+    eachDivider((axis,i,x1,y1,x2,y2)=>{
+      const a=project(x1,y1),b=project(x2,y2)
+      const active=drag?.axis===axis&&drag.i===i
+      add('line',{x1:a.x*1000,y1:a.y*700,x2:b.x*1000,y2:b.y*700,stroke:active?'#ffcf52':'#b9f36a',class:active?'moving':''})
+      for(const [end,p] of [a,b].entries()){
+        const picked=active&&(drag.end===null||drag.end===end)
+        const radius=picked?12:8.5
+        add('ellipse',{cx:p.x*1000,cy:p.y*700,rx:radius*1000/(rect.width||1000),ry:radius*700/(rect.height||700),class:picked?'picked':''})
+      }
+    })
+  }
+  function selectHandle(x,y,w,h){
+    let handle=null,best=24
+    function consider(d,candidate){
+      if(d<best){best=d;handle=candidate}
+    }
+    function distance(p){return Math.hypot((x-p.x)*w,(y-p.y)*h)}
+    state.corners.forEach((p,corner)=>consider(distance(p),{corner}))
+    if(state.mapMode!=='existing-grid'||!state.homography)return handle
+    let line=null,nearest=18
+    eachDivider((axis,i,x1,y1,x2,y2)=>{
+      const a=project(x1,y1),b=project(x2,y2)
+      consider(distance(a),{axis,i,end:0})
+      consider(distance(b),{axis,i,end:1})
+      const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h
+      const along=((x-a.x)*w*dx+(y-a.y)*h*dy)/(dx*dx+dy*dy)
+      const d=Math.abs((x-a.x)*w*dy-(y-a.y)*h*dx)/Math.hypot(dx,dy)
+      if(along>0&&along<1&&d<nearest){nearest=d;line={axis,i,end:null}}
+    })
+    // Reserve the yellow dot itself for tilting. Favour a precise press
+    // on the line just outside the dot, especially in a short viewport.
+    if(handle?.axis&&best>16&&nearest<8)return line
+    return handle||line
+  }
+  function shiftDivider({axis,i,end,origin},delta){
+    const lines=boardGrid()[axis],gap=.065
+    // Neighbours stay ordered at both ends, so cells cannot fold over.
+    const ends=end===null?[0,1]:[end]
+    for(const k of ends){
+      const min=lines[i-1][k]+gap-origin[k],max=lines[i+1][k]-gap-origin[k]
+      delta=Math.max(min,Math.min(max,delta))
+    }
+    for(const k of ends)lines[i][k]=origin[k]+delta
   }
   function renderEditor(){const el=$('#mapEditor');el.style.gridTemplateColumns=`repeat(${state.cols},1fr)`;el.innerHTML='';for(let i=0;i<state.rows*state.cols;i++){const b=document.createElement('button');b.className='cell';b.dataset.cell=i;const r=rc(i);if(i===state.start){b.textContent='🚩';b.classList.add('start')}else if(i===state.finish){b.textContent='🏁';b.classList.add('finish')}else if(state.triggered.has(i)){b.textContent='💥';b.classList.add('triggered')}else if(state.mines.has(i)){b.textContent='💣';b.classList.add('mine')}else b.textContent='·';b.addEventListener('click',()=>editCell(i));el.append(b)}
     $('#placedCount').textContent=pick('已放 '+state.mines.size+' 颗炸弹',state.mines.size+' placed')
@@ -98,7 +184,48 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   function inversePoint(px,py){const p=state.corners; // inverse homography by solving destination->unit square
     const src=p.map(q=>[q.x,q.y]),dst=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],A=[],b=[];for(let i=0;i<4;i++){const [x,y]=src[i],{x:u,y:v}=dst[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);b.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);b.push(v)}const h=solveLinear(A,b);if(!h)return null;const d=h[6]*px+h[7]*py+1;if(Math.abs(d)<1e-8)return null;return{x:(h[0]*px+h[1]*py+h[2])/d,y:(h[3]*px+h[4]*py+h[5])/d};}
   function updateCornersSvg(){const pts=state.corners.map(p=>`${p.x*1000},${p.y*700}`).join(' ');$('#calibrationPoly').setAttribute('points',pts);$$('#calibrationHandles circle').forEach((c,i)=>{c.setAttribute('cx',state.corners[i].x*1000);c.setAttribute('cy',state.corners[i].y*700)});updateSetupGrid();}
-  let dragCorner=-1;const svg=$('#calibrationSvg');svg.addEventListener('pointerdown',e=>{const c=e.target.closest('circle[data-corner]');if(!c)return;dragCorner=Number(c.dataset.corner);svg.setPointerCapture(e.pointerId)});svg.addEventListener('pointermove',e=>{if(dragCorner<0)return;const r=svg.getBoundingClientRect();state.corners[dragCorner]={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};updateCornersSvg()});svg.addEventListener('pointerup',()=>dragCorner=-1);svg.addEventListener('pointercancel',()=>dragCorner=-1);
+  const svg=$('#calibrationSvg')
+  function relative(e){
+    const {left,top,width:w,height:h}=svg.getBoundingClientRect()
+    return {x:(e.clientX-left)/w,y:(e.clientY-top)/h,w,h}
+  }
+  function dragCoordinate(hit,p){
+    if(hit.end!==null)return p[hit.axis]
+    const along=hit.axis==='x'?p.y:p.x
+    return p[hit.axis]-along*(hit.origin[1]-hit.origin[0])
+  }
+  svg.addEventListener('pointerdown',e=>{
+    if(!editing||drag)return
+    const {x,y,w,h}=relative(e)
+    const hit=selectHandle(x,y,w,h)
+    if(!hit)return
+    if(hit.axis){
+      const point=inversePoint(x,y)
+      if(!point)return
+      hit.origin=boardGrid()[hit.axis][hit.i].slice()
+      hit.start=dragCoordinate(hit,point)
+    }
+    drag={...hit,id:e.pointerId}
+    svg.setPointerCapture(e.pointerId)
+    updateSetupGrid()
+  })
+  svg.addEventListener('pointermove',e=>{
+    if(!drag||drag.id!==e.pointerId)return
+    const {x,y}=relative(e)
+    if(drag.axis){
+      const point=inversePoint(x,y)
+      if(!point||!Number.isFinite(point.x+point.y))return
+      shiftDivider(drag,dragCoordinate(drag,point)-drag.start)
+      updateSetupGrid()
+    }else{
+      state.corners[drag.corner]={x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))}
+      updateCornersSvg()
+    }
+  })
+  function endDrag(e){
+    if(drag&&drag.id===e.pointerId){drag=null;updateSetupGrid()}
+  }
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(type,endDrag)
   async function startCamera(){
     const button=$('#cameraStartBtn')
     if(button.disabled)return
@@ -120,7 +247,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     if(editing && stage.clientWidth && stage.clientHeight){
       const ratio=state.gameStatus==='paused'?state.canvas.width/state.canvas.height:stage.clientWidth/stage.clientHeight
       const w=2*Math.round(640*Math.min(1,ratio)),h=2*Math.round(640*Math.min(1,1/ratio))
-      if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+      if(c.width!==w||c.height!==h){c.width=w;c.height=h;updateSetupGrid()}
       // Preserve round handles and consistent touch targets for both orientations.
 
       $$('#calibrationHandles circle').forEach((dot,i)=>{
@@ -133,6 +260,8 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   }
   function openFrame(){
     if(editing)return
+    previousLayout=JSON.parse(JSON.stringify(layout))
+    $('#gridReset').hidden=state.mapMode!=='existing-grid'
     editing=true;previousCorners=state.corners.map(p=>({...p}))
     document.body.classList.add('framing')
     const stage=$('#setupStage')
@@ -150,14 +279,14 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
       state.fit=fit;window.addEventListener('resize',fit);requestAnimationFrame(()=>{if(editing)fit()})
     }
     $('#frameTools').hidden=false;$('#frameBack').hidden=state.gameStatus==='paused'
-    $('#previewFrame').hidden=false;$('#cameraBadge').textContent=t(state.mapMode==='border-only'?'对齐四角 · 开局自动补格':'拖动四角 · 起点在上方')
+    $('#previewFrame').hidden=false;$('#cameraBadge').textContent=t(state.mapMode==='border-only'?'对齐四角 · 开局自动补格':'拖绿角定外框，拖线平移，拖黄点调角度')
     $('#setupVideo').play().catch(()=>{})
     updateCornersSvg();cancelAnimationFrame(previewLoop);drawPreview()
   }
   function closeFrame(){
     if(state.fit){window.removeEventListener('resize',state.fit);state.fit=null}
     $('#setupStage').style.maxWidth='';$('#setupStage').style.maxHeight=''
-    editing=false;document.body.classList.remove('framing')
+    drag=null;editing=false;document.body.classList.remove('framing')
     $('#frameTools').hidden=true;$('#cameraBadge').textContent=t('相机已开启')
     const c=$('#previewFrame')
     $('#setupStage').style.aspectRatio=c.width+'/'+c.height
@@ -183,8 +312,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     stroke(1.8*unit,.98)
     if(state.mapMode==='border-only'||state.virtualGrid){
       ctx.beginPath()
-      for(let i=1;i<state.rows;i++)segment(0,i/state.rows,1,i/state.rows)
-      for(let i=1;i<state.cols;i++)segment(i/state.cols,0,i/state.cols,1)
+      eachDivider((axis,i,...points)=>segment(...points))
       stroke(unit,.82)
     }
     ctx.restore()
@@ -192,7 +320,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   function drawLive(){if(!state.ctx)return;const c=state.canvas,ctx=state.ctx,v=$('#liveVideo'),w=c.width,h=c.height;if(v.readyState>=2){paint(ctx,v,w,h)}else{ctx.fillStyle='#101827';ctx.fillRect(0,0,w,h)}
     drawBoard(ctx,w,h)
     // Overlay mine icons in host view; they are not shown on the real ground or to players.
-    for(const i of [state.start,state.finish,...state.mines]){const {r,c:col}=rc(i),p=project((col+.5)/state.cols,(r+.5)/state.rows),x=p.x*w,y=p.y*h;ctx.save();ctx.font=`${Math.max(26,Math.min(w,h)*.055)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=10;ctx.fillText(i===state.start?"🚩":i===state.finish?"🏁":state.triggered.has(i)?'💥':'💣',x,y);ctx.restore()}
+    for(const i of [state.start,state.finish,...state.mines]){const {r,c:col}=rc(i),p=cellCenter(r,col),x=p.x*w,y=p.y*h;ctx.save();ctx.font=`${Math.max(26,Math.min(w,h)*.055)}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.shadowColor='#000';ctx.shadowBlur=10;ctx.fillText(i===state.start?"🚩":i===state.finish?"🏁":state.triggered.has(i)?'💥':'💣',x,y);ctx.restore()}
     ctx.save()
     ctx.font='bold '+Math.round(Math.min(w,h)*.047)+'px system-ui'
     ctx.fillStyle='#fff';ctx.shadowColor='#000';ctx.shadowBlur=7
@@ -203,7 +331,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     if(state.safeUntil>Date.now()){ctx.save();ctx.font=`900 ${Math.max(30,w*.07)}px system-ui`;ctx.textAlign='center';ctx.fillStyle='#b9f36a';ctx.fillText(t('安全 ✓'),w/2,h*.18);ctx.restore()}
     if(state.gameStatus==='paused'){ctx.fillStyle='#0009';ctx.fillRect(0,0,w,h);ctx.fillStyle='#fff';ctx.font=`bold ${Math.max(30,w*.06)}px system-ui`;ctx.textAlign='center';ctx.fillText(t('暂停中'),w/2,h/2)}
     state.raf=requestAnimationFrame(drawLive)}
-  function cellAtCanvasTap(e){const rect=$('#liveCanvas').getBoundingClientRect();const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;const uv=inversePoint(x,y);if(!uv||uv.x<0||uv.x>=1||uv.y<0||uv.y>=1)return null;const col=Math.floor(uv.x*state.cols),r=Math.floor(uv.y*state.rows);return idx(r,col)}
+  function cellAtCanvasTap(e){const rect=$('#liveCanvas').getBoundingClientRect();const x=(e.clientX-rect.left)/rect.width,y=(e.clientY-rect.top)/rect.height;const uv=inversePoint(x,y);if(!uv||uv.x<0||uv.x>=1||uv.y<0||uv.y>=1)return null;const grid=boardGrid();return idx(band(grid.y,uv.y,uv.x),band(grid.x,uv.x,uv.y))}
   function flash(text){state.flashText=text;state.flashUntil=Date.now()+800;const el=$('#eventFlash');$('#eventFlashText').textContent=text;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),700)}
   function soloStatus(){return pick('第 '+state.attempt+' 次挑战 · 失败 '+state.failures+' 次',`Try ${state.attempt} · Failures ${state.failures}`)}
   function renderPlayers(){const strip=$('#playerStrip');strip.innerHTML='';
@@ -218,18 +346,8 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   try{soundCheck.checked=localStorage.getItem('party-sound')!=='off'}catch{soundCheck.checked=true}
   function renderSound(){
     const on=soundCheck.checked
-    for(const id of ['#homeSound','#liveSound']){
-      const button=$(id)
-      button.setAttribute('aria-pressed',String(on))
-      button.setAttribute('aria-label',t('游戏音效'))
-      button.textContent=id==='#homeSound'?
-        (on?t('🔊 游戏音效已开'):pick('🔇 游戏音效已关','🔇 Sound off')):
-        (on?t('🔊 音效开'):pick('🔇 音效关','🔇 Off'))
-    }
-    for(const id of ['#testSound','#readyTest']){
-      $(id).textContent=on?t('▶ 试听 Start'):pick('开启并试听','Enable & test')
-    }
-    $('#testStatus').hidden=$('#readyTestStatus').hidden=true
+    $('#testSound').textContent=on?t('▶ 试听 Start'):pick('开启并试听','Enable & test')
+    $('#testStatus').hidden=true
   }
   function setSound(on){
     soundCheck.checked=on
@@ -262,13 +380,10 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     if(on)cue('safe')
   }
   soundCheck.onchange=()=>toggleSound(soundCheck.checked)
-  $('#homeSound').onclick=$('#liveSound').onclick=()=>toggleSound(!soundCheck.checked)
-  function testSound(id){
+  $('#testSound').onclick=()=>{
     if(!soundCheck.checked)setSound(true)
-    return cue('start',$(id))
+    return cue('start',$('#testStatus'))
   }
-  $('#testSound').onclick=()=>testSound('#testStatus')
-  $('#readyTest').onclick=()=>testSound('#readyTestStatus')
   function nextPlayer(){
     if(state.players===1){
       state.attempt=state.failures+1
@@ -406,11 +521,12 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     state.gameStatus='setup'
     selectTool('mine')
     state.mineTarget=3
+    layout=evenGrid()
     renderSound()
     setPlayers(state.players)
     state.mines.clear();state.triggered.clear();state.start=0;state.finish=state.rows*state.cols-1;invalidate();showScreen('setupScreen');renderEditor();updateCornersSvg()};$$('[data-back]').forEach(b=>b.onclick=()=>{if(b.dataset.back==='setupScreen')release();if(b.dataset.back==='minesScreen')selectTool('mine');showScreen(b.dataset.back)});
   $$('#mapModeChoices .choice').forEach(b=>b.onclick=()=>{ $$('#mapModeChoices .choice').forEach(x=>x.classList.toggle('selected',x===b));state.mapMode=b.dataset.mode;$('#virtualGridRow').hidden=state.mapMode==='border-only';updateSetupGrid();renderEditor()});
-  $$('#sizeChoices button').forEach(b=>b.onclick=()=>{$$('#sizeChoices button').forEach(x=>x.classList.toggle('selected',x===b));const [c,r]=b.dataset.size.split('x').map(Number);if(state.cols===c&&state.rows===r)return;state.cols=c;state.rows=r;state.start=0;state.finish=state.rows*state.cols-1;state.mines.clear();invalidate();renderEditor();updateSetupGrid()});
+  $$('#sizeChoices button').forEach(b=>b.onclick=()=>{$$('#sizeChoices button').forEach(x=>x.classList.toggle('selected',x===b));const [c,r]=b.dataset.size.split('x').map(Number);if(state.cols===c&&state.rows===r)return;state.cols=c;state.rows=r;layout=evenGrid();state.start=0;state.finish=state.rows*state.cols-1;state.mines.clear();invalidate();renderEditor();updateSetupGrid()});
   $('#virtualGridToggle').onchange=e=>{state.virtualGrid=e.target.checked;updateSetupGrid();renderEditor()};function setPlayers(n){
     state.players=Math.max(1,Math.min(8,n))
     $('#playersCount').textContent=state.players
@@ -426,7 +542,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   $('#playersPlus').onclick=()=>setPlayers(state.players+1)
   $$('#jumpChoices button').forEach(b=>b.onclick=()=>{$$('#jumpChoices button').forEach(x=>x.classList.toggle('selected',x===b));if(state.maxJump!==Number(b.dataset.jump)){state.maxJump=Number(b.dataset.jump);invalidate();renderEditor()}});
   $('#cameraStartBtn').onclick=startCamera
-  $('#frameBack').onclick=()=>{state.corners=previousCorners;closeFrame();release();updateCornersSvg()}
+  $('#frameBack').onclick=()=>{state.corners=previousCorners;layout=previousLayout;closeFrame();release();updateCornersSvg()}
   $('#frameDone').onclick=()=>{
     if(!$('#setupVideo').videoWidth)return toast(t('请稍等，正在加载画面'))
     if(!getHomography())return toast(t('请重新对准四角，避免交叉'))
@@ -435,6 +551,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     if(state.gameStatus==='paused')return resumeGame()
     selectTool('mine');showScreen('minesScreen');renderEditor()
   }
+  $('#gridReset').onclick=()=>{drag=null;layout=evenGrid();updateSetupGrid()}
   $('#frameReset').onclick=()=>{state.corners=[{x:.12,y:.14},{x:.88,y:.14},{x:.88,y:.86},{x:.12,y:.86}];updateCornersSvg()}
   function selectTool(tool){
     state.tool=tool
