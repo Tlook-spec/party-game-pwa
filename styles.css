@@ -11,3 +11,29 @@
 .recal #cameraStartBtn{display:none}
 #setupGridSvg{pointer-events:none}
 @media(orientation:landscape){.live .live-screen.active{display:grid;grid-template-columns:1fr 190px;grid-template-rows:auto 1fr auto;padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}.live-stage{grid-area:1/1/4/2;height:100%}.live-top,.live-actions{flex-direction:column;gap:10px}.live-controls{min-width:0}.player-strip{flex-wrap:wrap}.setup-stage{width:min(100%,80vw);margin:auto}}
+
+/* V1.2: calibration uses the entire available viewport, with a separate tool rail. */
+#setupStage{isolation:isolate}
+#previewFrame{pointer-events:none;z-index:1}
+#calibrationSvg{overflow:visible}
+#calibrationPoly{vector-effect:non-scaling-stroke;stroke-width:2;stroke-dasharray:7 4}
+#setupGridSvg line{vector-effect:non-scaling-stroke;stroke-width:1.6}
+#calibrationHandles circle{r:14px;stroke-width:2}
+.camera-badge{pointer-events:none}
+#frameTools{display:flex;gap:8px;align-items:center}
+#frameTools button{padding:10px 8px;flex:1;font-size:14px;min-height:44px}
+body.framing{overflow:hidden;overscroll-behavior:none}
+.framing #cameraPanel{position:fixed;inset:0;z-index:10;background:#070c15;border:none;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:8px;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) max(8px,env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+.framing #cameraPanel>:not(#setupStage):not(#frameTools){display:none}
+.framing #setupStage{width:100%;height:100%;min-height:0;aspect-ratio:auto!important;border:none;border-radius:0;margin:0}
+.framing #frameTools{padding:0 10px}
+.framing .sticky-actions{visibility:hidden}
+#playerStrip{color:var(--accent);font-weight:bold;font-size:14px}
+#playerStrip .player-chip{flex:none}
+#soloHint{font-size:13px}
+@media(orientation:landscape){
+  .framing #cameraPanel{grid-template-columns:minmax(0,1fr) 104px;grid-template-rows:minmax(0,1fr)}
+  .framing #frameTools{flex-direction:column;justify-content:center;padding:0 6px 0 0}
+  #frameTools button{flex:none;width:100%}
+}
+.framing #setupStage{place-self:center} #calibrationHandles circle{r:16px}

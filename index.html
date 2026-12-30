@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.2</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -47,27 +47,29 @@
           <label>地图尺寸</label>
           <div class="segmented" id="sizeChoices"><button class="selected" data-size="3x3">3 × 3</button><button data-size="3x4">3 × 4</button><button data-size="3x5">3 × 5</button></div>
         </div>
-        <div class="field-row" id="virtualGridRow" hidden>
-          <label>设置阶段显示辅助格线</label>
-          <label class="switch"><input type="checkbox" id="virtualGridToggle"><span></span></label>
+        <div class="field-row" id="virtualGridRow">
+          <label>显示内部格线（含录像）</label>
+          <label class="switch"><input type="checkbox" id="virtualGridToggle" checked><span></span></label>
         </div>
         <div class="field-row">
-          <label>玩家人数</label><div class="number-control"><button id="playersMinus">−</button><strong id="playersCount">4</strong><button id="playersPlus">+</button></div>
+          <label id="playerLabel">玩家人数</label><div class="number-control"><button id="playersMinus">−</button><strong id="playersCount">4</strong><button id="playersPlus">+</button></div>
         </div>
         <div class="field-row">
           <label>最大向前跳跃</label><div class="segmented compact" id="jumpChoices"><button data-jump="1">1 行</button><button class="selected" data-jump="2">2 行</button></div>
         </div>
-        <div class="field-row">
+        <div id="soloHint" class="hint" hidden>单人挑战 · 同一张地图可反复尝试。每次踩雷计一次失败，直到通关。</div>
+        <div class="field-row" id="discussionRow">
           <label>玩家之间可以讨论</label><label class="switch"><input type="checkbox" id="discussionToggle" checked><span></span></label>
         </div>
         <div class="hint">玩家只知道起点和终点。允许横移、前进和向前斜跳；不能回到已经经过的行。整排炸弹可以存在，但必须能通过跨行跳跃抵达终点。</div>
       </div>
-      <div class="panel">
+      <div class="panel" id="cameraPanel">
         <h3>摄像头与地图校准</h3>
-        <p class="muted">请把手机横竖摆到你想使用的位置，并让整个现实地图都出现在画面中。拖动四个角，对准现实地图的四角。</p>
+        <p class="muted">点击全屏校准，拖动四角框住场地。画面上方为起点侧，校准后请固定手机。</p>
         <div class="camera-stage setup-stage" id="setupStage">
           <video id="setupVideo" autoplay muted playsinline></video>
           <div class="camera-placeholder" id="setupPlaceholder"><span>◉</span><b>需要使用摄像头</b><small>允许 Safari 使用后置摄像头</small></div>
+          <canvas id="previewFrame" hidden></canvas>
           <svg id="calibrationSvg" viewBox="0 0 1000 700" preserveAspectRatio="none" aria-label="地图四角校准">
             <polygon id="calibrationPoly" points="120,100 880,100 880,600 120,600" />
             <g id="calibrationHandles">
@@ -77,8 +79,13 @@
           </svg>
           <div class="camera-badge" id="cameraBadge">CAMERA OFF</div>
         </div>
-        <div class="button-row"><button class="secondary" id="cameraStartBtn">开启摄像头</button><button class="secondary" id="resetCornersBtn">重置四角</button></div>
-        <div class="hint warning-hint">V1 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
+        <div id="frameTools" hidden>
+          <button class="secondary" id="frameBack">返回</button>
+          <button class="secondary" id="frameReset">重置四角</button>
+          <button class="primary" id="frameDone">确认范围</button>
+        </div>
+        <div class="button-row"><button class="secondary" id="cameraStartBtn">全屏校准</button><button class="secondary" id="resetCornersBtn">重置四角</button></div>
+        <div class="hint warning-hint">V1.2 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
       </div>
       <div class="button-row sticky-actions"><button class="secondary" data-back="homeScreen">取消</button><button class="primary" id="toMinesBtn">下一步：设置炸弹 →</button></div>
     </section>
@@ -94,7 +101,7 @@
       <div class="panel">
         <h3>布雷方式</h3>
         <div class="button-row"><button class="secondary" id="randomMinesBtn">✦ 随机布雷</button><button class="secondary" id="clearMinesBtn">清空炸弹</button></div>
-        <p class="muted" id="randomHint">随机布雷仅在有明确格线（现实格线或设置阶段辅助格线）时开放。</p>
+        <p class="muted" id="randomHint">随机布雷仅在有明确格线（现实格线或辅助格线）时开放。</p>
         <div class="field-row"><label>随机炸弹数量</label><div class="number-control"><button id="mineMinus">−</button><strong id="mineCount">3</strong><button id="minePlus">+</button></div></div>
         <button class="secondary full" id="validateBtn">检查地图是否可通关</button>
         <div class="validation-result" id="validationResult">尚未检查地图</div>
@@ -138,6 +145,6 @@
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="app.js"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

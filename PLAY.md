@@ -1,4 +1,4 @@
-# Party Game PWA — 真人扫雷 V1 prototype
+# Party Game PWA — 真人扫雷 V1.2
 
 A zero-backend, static PWA prototype. No accounts, database, paid API, or server-side code.
 
@@ -17,7 +17,7 @@ Then open `http://localhost:8000` on the same device. For iPhone testing, publis
 - Mobile-first responsive layout; portrait and landscape adapt automatically.
 - Existing real grid / border-only map setup.
 - 3×3, 3×4, 3×5 board model; manual start/finish/mine placement.
-- Optional setup-only virtual grid for border-only locations.
+- Perspective border and optional internal grid during calibration, play and recording.
 - Random mine placement only when cell divisions are explicit.
 - Solvability validation using forward-only graph search, 8-direction lateral movement and configurable 1- or 2-row forward jumps.
 - Four-corner calibration and projective mapping from camera preview taps to logical cells.
@@ -29,7 +29,7 @@ Then open `http://localhost:8000` on the same device. For iPhone testing, publis
 
 1. This prototype does **not** implement continuous visual feature tracking or native ARKit tracking. If the camera moves materially after calibration, pause and recalibrate. Small hand movement has not yet been validated on a physical iPhone.
 2. iOS Safari support for `canvas.captureStream()` + `MediaRecorder`, video MIME types, and saving/sharing varies by iOS version. Test a short recording on the target iPhone before relying on it at an event. If unsupported, the game can still run but composite recording may be unavailable.
-3. The app uses the calibrated quadrilateral as the logical board. For a real grid, enter the correct rows/columns and align the four corners to the outside boundary. No virtual grid is drawn during live play; the host sees mine markers only.
+3. The app uses the calibrated quadrilateral as the logical board. For a real grid, enter the correct rows/columns and align the four corners to the outside boundary. All live overlays are drawn on the recorded canvas.
 4. The current host interaction resolves the tapped location to a cell. It does not automatically detect feet or verify physical movement.
 5. Video is held locally in memory until saved/shared. Very long recordings can use substantial memory; target sessions are 2–10 minutes.
 6. There is no persistent cloud backup. Game settings are not uploaded anywhere.
@@ -38,7 +38,7 @@ Then open `http://localhost:8000` on the same device. For iPhone testing, publis
 
 Use a flat, non-slippery area with enough room between cells. Avoid roads, rocks, water edges, sharp objects, and crowded spaces. The app is a game controller, not a physical safety monitor.
 
-## V1.1 试玩
+## V1.2 试玩
 用后置镜头拍全场地，画面上方为起点侧。校准后，按相同方向在编辑器排雷。手动模式仍以逻辑格为准，辅助线按透视等分，暂不能单独拖动。主持人判断实际路线，只点炸弹及终点即可。踩过的雷仍有效。出局后选择撤销或换人，撤销不能抹去已录画面。录像无声，离开结果页前请保存。请固定机位，调整方向后重新对齐。
 
 运行 node smoke.cjs 检查坐标与轮次。测试使用模拟界面，不涉及相机及视频编码。

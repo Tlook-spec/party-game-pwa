@@ -1,5 +1,20 @@
-const CACHE='party-game-v1-1';
-const ASSETS=['./','./index.html','./styles.css','./app.js','./manifest.webmanifest','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('party-game-v1-')&&k!==CACHE).map(k=>caches.delete(k))))));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(res=>{const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return res}).catch(()=>caches.match('./index.html'))))});
+const PREFIX='party-game-v1-'+self.registration.scope+'-'
+const CACHE=PREFIX+'2'
+const assets=['./','./index.html','./styles.css?v=12','./app.js?v=12','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache=await caches.open(CACHE)
+  await cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))
+  await self.skipWaiting()
+})()))
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==CACHE)await caches.delete(k)
+  await self.clients.claim()
+})()))
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return
+  e.respondWith((async()=>{
+    const cache=await caches.open(CACHE)
+    const hit=await cache.match(e.request,{ignoreSearch:true})
+    return hit||fetch(e.request)
+  })())
+})
