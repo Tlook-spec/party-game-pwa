@@ -28,7 +28,10 @@ for(let i=0;i<2;i++){
  handleTap(point(4));assert.equal(s.playerStates[i],'out');el('#recalibrateBtn').onclick()
 }
 assert.equal(s.triggered.size,1)
+assert.equal(el('#eventFlash').win,false)
 handleTap(point(s.finish));assert.equal(s.playerStates[2],'winner')
+assert.equal(el('#eventFlash').win,true)
+assert.match(el('#resultSummary').innerHTML,/<b>1<\/b><small>已踩中的不同炸弹/)
 console.log('PASS 72 projected taps, row jumps, repeat OUT, P3 win')
 for(const [w,h] of [[390,766],[760,390],[360,640]]) {
   for(const [sw,sh] of [[720,1280],[1280,720],[1080,1080]]){
@@ -46,6 +49,8 @@ for(const [w,h] of [[390,766],[760,390],[360,640]]) {
 }
 el('#playersMinus').onclick();el('#playersMinus').onclick()
 assert.equal(s.players,1)
+assert.equal(el('#playerLabel').textContent,'玩家人数（不含主持人）')
+assert.match(el('#soloHint').textContent,/主持人判定/)
 assert.equal(el('#playersMinus').disabled,true)
 function solo(){
   Object.assign(s,{finishing:false,gameStatus:'playing',currentPlayer:0,triggered:new Set(),attempt:1,failures:0,playerPositions:[0],playerVisited:[new Set([0])],playerStates:['playing']})
@@ -71,11 +76,11 @@ assert.ok(el('#resultSubtitle').textContent.includes('失败 2 次'))
 console.log('PASS crop, grid, solo first win, double tap, repeated mine, undo and 3rd attempt win')
 el('#enBtn').onclick()
 assert.equal(document.documentElement.lang,'en')
-assert.equal(loadLocale().t('单人挑战'),'Solo challenge')
+assert.equal(loadLocale().t('单人挑战'),'Solo Challenge')
 assert.deepEqual(nodes.filter(n=>/[一-龥]/.test(n.data)&&n.data!=='中文'),[])
 assert.ok(el('#soloHint').textContent.includes('won on try 3'))
 solo()
-handleTap(point(4));assert.equal(el('#recalibrateBtn').textContent,'Try again')
+handleTap(point(4));assert.equal(el('#recalibrateBtn').textContent,'Try Again')
 el('#recalibrateBtn').onclick();handleTap(point(s.finish))
 assert.equal(el('#resultTitle').textContent,'Won on try 2!')
 assert.equal(el('#resultSubtitle').textContent,'Attempts: 2 · Failures: 1')
@@ -122,9 +127,18 @@ late.stop();api.resetChoice();api.beginCapture()
 late.ondataavailable({data:new Blob(['late'])});late.onstop()
 assert.equal(s.recordingBlob,null);assert.equal(el('#clipPanel').hidden,true)
 assert.equal(stops,2)
+toggle.checked=true
+api.beginCapture()
+s.recorder.onerror()
+s.recorder.stop()
+s.recorder.onstop()
+assert.equal(el('#recStatus').interrupted,true)
+assert.equal(el('#recStatus').textContent,'录像中断')
+api.discardClip()
+assert.equal(el('#recStatus').interrupted,false)
 el('#enBtn').onclick()
 toggle.checked=true;toggle.onchange()
-assert.match(el('#startGameBtn').textContent,/Play & record/)
+assert.match(el('#startGameBtn').textContent,/Play & Record/)
 global.MediaRecorder=undefined
 api.beginCapture()
 assert.equal(el('#saveVideoBtn').hidden,true)
@@ -241,6 +255,13 @@ assert.ok(setup.includes('id="soundToggle"'))
 const appSource=fs.readFileSync('app.js','utf8')
 const languageSource=fs.readFileSync('locale.js','utf8')
 assert.doesNotMatch(html+appSource+languageSource,/testSound|testStatus|readyTest|liveSound|homeSound|试听|没听到 Start|想听通过音效|Test Start|safe chimes|Bluetooth/)
+assert.equal((html.match(/role="switch"/g)||[]).length,3)
+for(const id of ['virtualGridToggle','recordToggle','soundToggle']){
+  const row=html.match(new RegExp('<label [^>]*for="'+id+'"[^>]*>[\\s\\S]*?</label>'))[0]
+  assert.ok(row.includes('toggle-row') && row.includes('id="'+id+'"'))
+}
+assert.ok(html.includes('地面无格子'))
+assert.doesNotMatch(html,/只有外框|查看地图|隐藏炸弹/)
 const checked=el('#soundToggle')
 checked.checked=false
 checked.onchange()
@@ -251,6 +272,8 @@ assert.equal(saved.get('party-sound'),'on')
 assert.equal(cues.length,4)
 const chinese=nodes.map(n=>n.data)
 const entries=JSON.parse(languageSource.split('const english = ')[1].split('\n  let en')[0])
+assert.equal(entries['地面无格子'],'No Grid')
+assert.equal(entries['展示起终点 ›'],'Show Start & Finish ›')
 for(const [key,value] of Object.entries(entries)){
   assert.ok(value.trim()&&!/[一-龥]/.test(value),key)
   assert.ok((appSource+html).includes(key),key)
@@ -267,9 +290,9 @@ for(const id of ['enBtn','zhBtn','enBtn']){
     assert.equal(/[一-龥]/.test(el('#toolHint').textContent),!en)
   }
   api.resetChoice()
-  assert.equal(el('#startGameBtn').textContent,en?'Start game':'开始游戏')
-  assert.equal(locale.t('重置四角'),en?'Reset corners':'重置四角')
-  assert.equal(locale.t('游戏音效'),en?'Game sounds':'游戏音效')
+  assert.equal(el('#startGameBtn').textContent,en?'Start Game':'开始游戏')
+  assert.equal(locale.t('重置四角'),en?'Reset Corners':'重置四角')
+  assert.equal(locale.t('游戏音效'),en?'Game Sounds':'游戏音效')
 }
 console.log('PASS setup toggle only, no preview, '+Object.keys(entries).length+' translations and round-trip language changes')
 global.requestAnimationFrame=()=>1
