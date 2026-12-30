@@ -9,19 +9,23 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.2</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.3</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
   <main>
     <section class="screen active" id="homeScreen">
+      <div class="language" role="group" aria-label="语言 / Language">
+        <button id="zhBtn" lang="zh-CN" aria-pressed="true">中文</button>
+        <button id="enBtn" lang="en" aria-pressed="false">English</button>
+      </div>
       <div class="hero">
-        <div class="eyebrow">REAL-WORLD PARTY GAME</div>
+        <div class="eyebrow">现实聚会游戏</div>
         <h1>真人扫雷<span>💣</span></h1>
         <p>现实世界是游戏场地。你负责主持、布雷和记录精彩瞬间。</p>
         <button class="primary big" id="newGameBtn">创建新游戏 <span>→</span></button>
@@ -35,7 +39,7 @@
     </section>
 
     <section class="screen" id="setupScreen">
-      <div class="section-head"><button class="back" data-back="homeScreen">←</button><div><div class="eyebrow">GAME SETUP</div><h2>创建真人扫雷</h2></div></div>
+      <div class="section-head"><button class="back" data-back="homeScreen">←</button><div><div class="eyebrow">游戏设置</div><h2>创建真人扫雷</h2></div></div>
       <div class="stepper"><span class="step active">1 场地</span><i></i><span class="step active">2 规则</span><i></i><span class="step">3 布雷</span></div>
       <div class="panel">
         <h3>现实场地</h3>
@@ -77,7 +81,7 @@
             </g>
             <g id="setupGridSvg"></g>
           </svg>
-          <div class="camera-badge" id="cameraBadge">CAMERA OFF</div>
+          <div class="camera-badge" id="cameraBadge">相机未开启</div>
         </div>
         <div id="frameTools" hidden>
           <button class="secondary" id="frameBack">返回</button>
@@ -85,13 +89,13 @@
           <button class="primary" id="frameDone">确认范围</button>
         </div>
         <div class="button-row"><button class="secondary" id="cameraStartBtn">全屏校准</button><button class="secondary" id="resetCornersBtn">重置四角</button></div>
-        <div class="hint warning-hint">V1.2 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
+        <div class="hint warning-hint">V1.3 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
       </div>
       <div class="button-row sticky-actions"><button class="secondary" data-back="homeScreen">取消</button><button class="primary" id="toMinesBtn">下一步：设置炸弹 →</button></div>
     </section>
 
     <section class="screen" id="minesScreen">
-      <div class="section-head"><button class="back" data-back="setupScreen">←</button><div><div class="eyebrow">MINEFIELD</div><h2>设置起点、终点和炸弹</h2></div></div>
+      <div class="section-head"><button class="back" data-back="setupScreen">←</button><div><div class="eyebrow">布置雷区</div><h2>设置起点、终点和炸弹</h2></div></div>
       <div class="panel">
         <div class="field-row"><label>设置工具</label><div class="segmented tool-segment"><button class="selected" data-tool="start">🚩 起点</button><button data-tool="finish">🏁 终点</button><button data-tool="mine">💣 炸弹</button><button data-tool="erase">橡皮擦</button></div></div>
         <p class="muted" id="toolHint">先点击一个格子设置起点。起点默认在第一行。</p>
@@ -110,14 +114,14 @@
     </section>
 
     <section class="screen" id="readyScreen">
-      <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">READY TO PLAY</div><h2>准备开局</h2></div></div>
+      <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">准备就绪</div><h2>准备开局</h2></div></div>
       <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>请确认现实中的起点和终点标记清楚。玩家不要查看主持人屏幕。</p><div class="summary-grid" id="readySummary"></div></div>
       <div class="panel"><h3>录像说明</h3><p class="muted">开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像保存在本机，不会上传。</p><div class="hint warning-hint">请保持 Safari 在前台、不要锁屏。首次使用请先测试 10 秒录像，确认 iPhone 支持合成录制和保存。</div></div>
       <button class="primary big full" id="startGameBtn">● 开始游戏并录像</button>
     </section>
 
     <section class="screen live-screen" id="liveScreen">
-      <div class="live-top"><div><div class="eyebrow">LIVE HOST VIEW</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span class="rec-dot"></span><span id="recStatus">REC</span><small id="elapsed">00:00</small></div></div>
+      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span class="rec-dot"></span><span id="recStatus">录制中</span><small id="elapsed">00:00</small></div></div>
       <div class="camera-stage live-stage" id="liveStage">
         <video id="liveVideo" autoplay muted playsinline></video>
         <canvas id="liveCanvas"></canvas>
@@ -136,7 +140,7 @@
     </section>
 
     <section class="screen" id="resultScreen">
-      <div class="result-hero"><div class="result-emoji" id="resultEmoji">🏆</div><div class="eyebrow">GAME FINISHED</div><h1 id="resultTitle">PLAYER 1 WIN!</h1><p id="resultSubtitle">精彩的一局！</p></div>
+      <div class="result-hero"><div class="result-emoji" id="resultEmoji">🏆</div><div class="eyebrow">本局结束</div><h1 id="resultTitle">PLAYER 1 WIN!</h1><p id="resultSubtitle">精彩的一局！</p></div>
       <div class="summary-grid result-summary" id="resultSummary"></div>
       <div class="panel"><h3>游戏录像</h3><video id="recordedPreview" controls playsinline></video><p class="muted" id="recordingMessage">录像已生成，保存在当前设备内存中。请保存到照片或文件。</p><div class="button-row"><button class="primary" id="saveVideoBtn">↓ 保存 / 分享视频</button><button class="secondary" id="newRoundBtn">再玩一局</button></div></div>
       <button class="text-button full" id="homeBtn">返回首页</button>
@@ -145,6 +149,7 @@
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="app.js?v=12"></script>
+  <script src="locale.js?v=13"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>

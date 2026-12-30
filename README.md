@@ -1,8 +1,11 @@
 # party-game-pwa
 
-真人扫雷 · iPhone 主持人版 V1.2
+真人扫雷 · iPhone 主持人版 V1.3
 
 [打开游戏](https://tlook-spec.github.io/party-game-pwa/)
+首页选择中文或 English，语言偏好与最近的单人挑战成绩保存在本机。
+
+Choose English on the home screen. The language setting and latest solo result are saved on this device. Keep the phone steady, frame the course with the start at the top, and tap mines or the finish to call each turn.
 
 - 固定机位，点全屏校准。拖动四角框住场地，起点侧在画面上方。相机取景会居中裁剪，校准后保持机位与方向。
 - 主持人画面和录像保留外框。已有格子时默认显示内部格线，可在设置里关闭。只有外框时可开启格线以随机布雷。

@@ -4,6 +4,15 @@ function el(s){return elements[s]??={style:{},dataset:{},classList:{toggle(){},r
 let W,H,api;global.window=global;global.document=el('doc');global.matchMedia=()=>document;global.addEventListener=()=>{};global.scrollTo=()=>{};global.setTimeout=()=>{}
 document.createElement=el;document.createElementNS=(_,tag)=>el(tag)
 global.navigator??={}
+document.getElementById=id=>el('#'+id)
+document.documentElement={};document.body=el('body')
+global.NodeFilter={SHOW_TEXT:4}
+const nodes=Array.from(fs.readFileSync('index.html','utf8').matchAll(/>([^<>]+)</g),m=>({data:m[1].trim()}))
+document.createTreeWalker=()=>({i:0,nextNode(){return this.currentNode=nodes[this.i++]}})
+const saved=new Map()
+global.localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)}
+const loadLocale=()=>eval(fs.readFileSync('locale.js','utf8')+'\nlocale')
+const locale=loadLocale()
 eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap,crop,drawBoard};\n  // UI wiring'))
 let {state:s,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap}=api
 s.corners=[{x:.2,y:.14},{x:.8,y:.12},{x:.94,y:.92},{x:.05,y:.8}]
@@ -60,3 +69,18 @@ handleTap(point(s.finish))
 assert.equal(el('#resultTitle').textContent,'第 3 次通关成功')
 assert.ok(el('#resultSubtitle').textContent.includes('失败 2 次'))
 console.log('PASS crop, grid, solo first win, double tap, repeated mine, undo and 3rd attempt win')
+el('#enBtn').onclick()
+assert.equal(document.documentElement.lang,'en')
+assert.equal(loadLocale().t('单人挑战'),'Solo challenge')
+assert.deepEqual(nodes.filter(n=>/[一-龥]/.test(n.data)&&n.data!=='中文'),[])
+assert.ok(el('#soloHint').textContent.includes('won on try 3'))
+solo()
+handleTap(point(4));assert.equal(el('#recalibrateBtn').textContent,'Try again')
+el('#recalibrateBtn').onclick();handleTap(point(s.finish))
+assert.equal(el('#resultTitle').textContent,'Won on try 2!')
+assert.equal(el('#resultSubtitle').textContent,'Attempts: 2 · Failures: 1')
+assert.ok(el('#resultSummary').innerHTML.includes('Attempts'))
+el('#zhBtn').onclick()
+assert.equal(loadLocale().t('单人挑战'),'单人挑战')
+assert.ok(el('#soloHint').textContent.includes('第 2 次成功'))
+console.log('PASS bilingual screens, language persistence, English retry and shared solo results')
