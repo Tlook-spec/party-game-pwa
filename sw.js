@@ -1,10 +1,10 @@
 const PREFIX='party-game-v1-'+self.registration.scope+'-'
-const VERSION='1.7.1'
+const VERSION='1.8'
 const CACHE=PREFIX+VERSION
 self.addEventListener('message',e=>{
   if(e.data?.type==='VERSION')e.ports[0]?.postMessage({version:VERSION})
 })
-const assets=['./','./index.html','./styles.css?v=171','./locale.js?v=171','./updates.js?v=171','./app.js?v=171','./sound.js?v=171','./audio-clips.js?v=171','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+const assets=['./','./index.html','./styles.css?v=18','./locale.js?v=18','./updates.js?v=18','./app.js?v=18','./sound.js?v=18','./audio-clips.js?v=18','./manifest.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE)
   const items=await Promise.all(assets.map(async path=>{

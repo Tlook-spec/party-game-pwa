@@ -137,14 +137,11 @@ const locale = (() => {
     "地图尺寸（列 × 行）": "Grid size (columns × rows)",
     "玩家人数（不含主持人）": "Players (exclude host)",
     "只许横移、前进或向前斜跳，不走回头路。选 2 行可跳过一整排，检查路线时也会按此规则计算。": "Move sideways, forward or diagonally ahead. No backtracking. Choose 2 rows to jump over a row. The path check follows this rule.",
-    "如何对齐场地": "Align the course",
-    "让起点在画面上方，拖动四角对齐场地。手机移位后，请重新校准。": "Keep the start at the top. Drag the four corners to fit the course. Realign if the phone moves.",
     "开启相机并校准 →": "Open camera & align →",
     "也可以随机布雷": "Or place mines at random",
     "随机布雷会替换现有炸弹，保留起终点并自动检查路线。": "Random placement replaces all mines, keeps both flags and checks the path automatically.",
     "布雷后，检查是否有路可走。": "After placing mines, check the path.",
     "检查地图能否通关 →": "Check for a safe path →",
-    "告诉玩家起点和终点，别让他们看到屏幕。主持人看落点，手动点对应的格子。": "Tell players where to start and finish. Keep the screen hidden. As host, tap the cell where each player lands.",
     "游戏音效": "Game sounds",
     "逐步点落脚格，或只点炸弹和终点": "Tap each landing, or just mines and the finish",
     "沿用地图再玩": "Replay this map",
@@ -153,7 +150,14 @@ const locale = (() => {
     "音效暂时不可用，游戏可继续。": "Sound unavailable. You can keep playing.",
     "对齐四角 · 开局自动补格": "Align corners · Grid appears in play",
     "请允许使用相机后重试。": "Allow camera access and try again.",
-    "起终点已设好。点格子放雷，再点移除，或在下方随机布雷。": "Start and finish are set. Tap a cell to place a mine, tap again to remove it, or randomize below."
+    "起终点已设好。点格子放雷，再点移除，或在下方随机布雷。": "Start and finish are set. Tap a cell to place a mine, tap again to remove it, or randomize below.",
+    "点地图尺寸，给玩家看起点和终点。收回手机后再开局。": "Tap the grid size to show players the start and finish. Take the phone back before starting.",
+    "查看地图 ›": "View map ›",
+    "玩家视角": "PLAYER VIEW",
+    "记住起点和终点": "Remember the start and finish",
+    "返回准备页": "Back to host",
+    "起点": "Start",
+    "终点": "Finish"
 }
   let en = false
   try { en = localStorage.getItem('party-language') === 'en' } catch {}

@@ -11,8 +11,8 @@
     events:[], playerStates:[], currentPlayer:0, playerPositions:[], playerVisited:[], finishing:false, gameStatus:'setup', homography:null, validation:null, lastEvent:null,
     canvas:null, ctx:null, raf:null, flashUntil:0, flashText:'', safeUntil:0, gameStartedAt:0, cameraReady:false
   };
-  const screens=['homeScreen','setupScreen','minesScreen','readyScreen','liveScreen','pausedScreen','resultScreen'];
-  function showScreen(id){document.body.classList.toggle('live',id==='liveScreen');document.body.classList.toggle('recal',id==='setupScreen'&&state.gameStatus==='paused');if(id==='homeScreen')release();screens.forEach(x=>$('#'+x).classList.toggle('active',x===id));window.scrollTo(0,0);}
+  const screens=['homeScreen','setupScreen','minesScreen','readyScreen','playerMapScreen','liveScreen','pausedScreen','resultScreen'];
+  function showScreen(id){document.body.classList.toggle('player-view',id==='playerMapScreen');document.body.classList.toggle('live',id==='liveScreen');document.body.classList.toggle('recal',id==='setupScreen'&&state.gameStatus==='paused');if(id==='homeScreen')release();screens.forEach(x=>$('#'+x).classList.toggle('active',x===id));window.scrollTo(0,0);}
   let toastTimer
   function toast(msg){clearTimeout(toastTimer);const el=$('#toast');el.textContent=msg;el.classList.add('show');toastTimer=setTimeout(()=>el.classList.remove('show'),2300);}
   function log(type,payload={}){state.events.push({type,at:Date.now(),player:state.currentPlayer+1,...payload});}
@@ -540,7 +540,42 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   $('#randomMinesBtn').onclick=randomMines
   $('#clearMinesBtn').onclick=()=>{state.mines.clear();selectTool('mine');invalidate();renderEditor()}
   $('#validateBtn').onclick=validate
-  $('#readyBtn').onclick=()=>{if(!state.validation||!validate())return;$('#readySummary').innerHTML=`<div><b>${state.cols}×${state.rows}</b><small>${t('地图尺寸')}</small></div><div><b>${state.mines.size}</b><small>${t('隐藏炸弹')}</small></div><div><b>${state.players}</b><small>${t('玩家人数')}</small></div>`;resetChoice();showScreen('readyScreen')};
+  $('#readyBtn').onclick=()=>{
+    if(!state.validation||!validate())return
+    $('#readySize').textContent=state.cols+'×'+state.rows
+    $('#readyMineCount').textContent=String(state.mines.size)
+    $('#readyPlayers').textContent=String(state.players)
+    resetChoice()
+    showScreen('readyScreen')
+  }
+
+  // Read-only player view. No camera, editor markup, route or mine data.
+  function playerCells(cols,rows,start,finish){
+    return Array.from({length:cols*rows},(_,i)=>{
+      if(i===start)return '<div class="from"><span aria-hidden="true">🚩</span>'+t('起点')+'</div>'
+      if(i===finish)return '<div class="to"><span aria-hidden="true">🏁</span>'+t('终点')+'</div>'
+      return '<div></div>'
+    }).join('')
+  }
+  $('#showPlayerMap').onclick=()=>{
+    const {cols,rows,start,finish}=state
+    const map=$('#playerMap')
+    map.style.gridTemplateColumns='repeat('+cols+', minmax(0,1fr))'
+    map.style.gridTemplateRows='repeat('+rows+', minmax(0,1fr))'
+    map.style.aspectRatio=cols+' / '+rows
+    map.innerHTML=playerCells(cols,rows,start,finish)
+    clearTimeout(toastTimer)
+    $('#toast').classList.remove('show')
+    showScreen('playerMapScreen')
+    $('#playerMapTitle').focus()
+  }
+  $('#closePlayerMap').onclick=()=>{
+    showScreen('readyScreen')
+    $('#showPlayerMap').focus()
+  }
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&$('#playerMapScreen').classList.contains('active'))$('#closePlayerMap').click()
+  })
   $('#startGameBtn').onclick=beginGame;$('#pauseBtn').onclick=()=>{
     if(state.gameStatus!=='out')return pauseGame()
     state.failures--;if(!state.wasHit)state.triggered.delete(state.hit)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-version="1.7.1">
+<html lang="zh-CN" data-version="1.8">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=171" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.7.1</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.8</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -74,10 +74,7 @@
 
         <div class="hint">只许横移、前进或向前斜跳，不走回头路。选 2 行可跳过一整排，检查路线时也会按此规则计算。</div>
       </div>
-      <div class="panel" id="cameraPanel">
-        <h3>如何对齐场地</h3>
-
-        <p class="muted">让起点在画面上方，拖动四角对齐场地。手机移位后，请重新校准。</p>
+      <div id="cameraPanel">
         <div class="camera-stage setup-stage" id="setupStage">
           <video id="setupVideo" autoplay muted playsinline></video>
           <div class="camera-placeholder" id="setupPlaceholder"><span>◉</span><b>需要使用摄像头</b><small>允许 Safari 使用后置摄像头</small></div>
@@ -97,7 +94,7 @@
           <button class="secondary" id="gridReset">均分格线</button>
           <button class="primary" id="frameDone">确认范围</button>
         </div>
-        </div>
+      </div>
       <div class="sticky-actions"><p class="camera-privacy">校准只用相机预览，不录像、不录音。画面在本机处理，游戏不会上传。</p>
         <button class="primary full" id="cameraStartBtn">开启相机并校准 →</button>
       </div>
@@ -128,7 +125,18 @@
 
     <section class="screen" id="readyScreen">
       <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">第 3 步 / 共 3 步</div><h2>准备开局</h2></div></div>
-      <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>告诉玩家起点和终点，别让他们看到屏幕。主持人看落点，手动点对应的格子。</p><div class="summary-grid" id="readySummary"></div></div>
+      <div class="ready-card">
+        <div class="ready-icon" aria-hidden="true">🔒</div>
+        <h2>地图已锁定</h2>
+        <p>点地图尺寸，给玩家看起点和终点。收回手机后再开局。</p>
+        <div class="summary-grid" id="readySummary">
+          <button id="showPlayerMap" type="button" aria-controls="playerMapScreen">
+            <b id="readySize"></b><small>地图尺寸</small><span>查看地图 ›</span>
+          </button>
+          <div><b id="readyMineCount"></b><small>隐藏炸弹</small></div>
+          <div><b id="readyPlayers"></b><small>玩家人数</small></div>
+        </div>
+      </div>
       <div class="panel recording-choice">
         <label for="recordToggle" class="record-row">
           <strong>本局录像</strong>
@@ -144,6 +152,17 @@
         </div>
       </div>
       <button class="primary big full" id="startGameBtn">开始游戏</button>
+    </section>
+
+    <section class="screen" id="playerMapScreen" aria-labelledby="playerMapTitle">
+      <div class="map-header">
+        <div>
+          <div class="eyebrow">玩家视角</div>
+          <h2 id="playerMapTitle" tabindex="-1">记住起点和终点</h2>
+        </div>
+        <button type="button" class="secondary" id="closePlayerMap">返回准备页</button>
+      </div>
+      <div id="playerMap"></div>
     </section>
 
     <section class="screen live-screen" id="liveScreen">
@@ -182,10 +201,10 @@
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="locale.js?v=171"></script>
-  <script src="updates.js?v=171"></script>
-  <script src="audio-clips.js?v=171"></script>
-  <script src="sound.js?v=171"></script>
-  <script src="app.js?v=171"></script>
+  <script src="locale.js?v=18"></script>
+  <script src="updates.js?v=18"></script>
+  <script src="audio-clips.js?v=18"></script>
+  <script src="sound.js?v=18"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>

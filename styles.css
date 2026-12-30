@@ -72,7 +72,7 @@ html[lang=en] .switch{flex-shrink:0}
 
 /* The current action stays beside the explanation, including on short screens. */
 body:not(.framing) #setupStage{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-#cameraPanel .muted{margin:0}
+body:not(.framing) #cameraPanel{height:0}
 #setupScreen .sticky-actions,#minesScreen .sticky-actions{
   bottom:0;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:#0b1220;
   box-shadow:0 -12px 18px #0b1220ec;border-top:1px solid var(--line)
@@ -128,4 +128,39 @@ body:not(.framing) #setupStage{position:absolute;width:1px;height:1px;opacity:0;
 @media(orientation:portrait){
   #frameTools{gap:5px}
   #frameTools button{padding:8px 3px;font-size:13px}
+}
+
+/* Read-only course for players. Keep the host controls off screen. */
+#readySummary{margin-bottom:0}
+#readySummary>div,#showPlayerMap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+#readySummary small{font-size:12px}
+#showPlayerMap{padding:10px 4px;border:1px solid var(--accent);border-radius:12px;color:var(--accent);background:#263b24}
+#showPlayerMap small{color:#edf7e4}
+#showPlayerMap span{font-size:12px;font-weight:bold}
+#showPlayerMap:active{background:#395436}
+.player-view .topbar,.player-view .toast,.player-view .event-flash{display:none}
+.player-view main{padding:0;max-width:none}
+#playerMapScreen.active{
+  display:grid;grid-template-rows:auto minmax(0,1fr);gap:16px;
+  height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding:18px max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left));
+  max-width:680px;margin:auto
+}
+.map-header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.map-header .eyebrow{margin-bottom:6px}
+#playerMapTitle{font-size:clamp(19px,5vw,26px);margin:0;outline:none;line-height:1.22}
+#closePlayerMap{flex:none;min-height:44px;padding:10px 12px;font-size:14px}
+#playerMap{display:grid;place-self:center;gap:6px;width:100%;max-height:100%;min-height:0;min-width:0}
+#playerMap>div{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:#203049;border:1px solid #495f7c;border-radius:13px;font-size:clamp(13px,3.7vw,20px);font-weight:800
+}
+#playerMap .from{background:#223f30;border:2px solid var(--accent);color:var(--accent)}
+#playerMap .to{background:#493819;border:2px solid var(--gold);color:var(--gold)}
+#playerMap span{font-size:clamp(22px,min(8vw,6dvh),44px);line-height:1.1}
+@media(orientation:landscape) and (max-height:600px){
+  #playerMapScreen.active{grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(135px,1fr) 2fr;max-width:840px;padding-block:10px}
+  .map-header{flex-direction:column;align-items:flex-start;justify-content:center;gap:22px}
+  #playerMap>div{flex-direction:row;font-size:14px;border-radius:9px}
 }

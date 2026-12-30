@@ -1,6 +1,6 @@
 # party-game-pwa
 
-真人扫雷 · iPhone 主持人版 V1.7.1
+真人扫雷 · iPhone 主持人版 V1.8
 
 [打开游戏](https://tlook-spec.github.io/party-game-pwa/)
 首页选择中文或 English，语言偏好与最近的单人挑战成绩保存在本机。
@@ -21,6 +21,10 @@ The app requests camera access only for alignment and play. Silent recordings st
 
 For releases, bump the worker VERSION and HTML data-version together, and update the versioned asset URLs in both files. Run node smoke.cjs and node updates.test.cjs.
 
-## V1.7.1
+## V1.8
 点格子放雷，再点移除。手动布雷后先检查再锁定。随机布雷会自动检查。主持人点安全格可播放通过音效，开局、换人和重试会听到 Start。在第 1 步设置场地和规则时可开关音效。开关偏好保存在本机，录像无声。
 Tap a cell to add or remove a mine. Check a manual layout before locking it. Random layouts are checked automatically. With sound enabled, a safe tap plays a chime. Start plays at kickoff, handoff and retry. Recordings are silent. Game sounds can be turned on or off in step 1. Sound preference is stored locally. Embedded clips play directly on tap, with Web Audio as a fallback.
+
+点准备页的地图尺寸，可向玩家展示起点和终点。预览只显示格子和两面旗帜。收回设备后点「返回准备页」，录像选择会保留。
+
+Tap the grid size on the ready screen to show players the start and finish. The preview shows only the grid and flags. Take the device back and tap “Back to host” to return to the ready screen. The recording choice is preserved.

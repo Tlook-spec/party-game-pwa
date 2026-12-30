@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs')
 const elements={}
-function el(s){return elements[s]??={style:{},dataset:{},classList:{toggle(){},remove(){},add(){}},append(){},addEventListener(name,fn){this[name]=fn},setAttribute(){},querySelector:el,querySelectorAll:()=>[],getBoundingClientRect:()=>({width:W,height:H,left:0,top:0})}}
+function el(s){return elements[s]??={style:{},dataset:{},classList:{toggle(k,on){el(s)[k]=on},contains(k){return !!el(s)[k]},remove(){},add(){}},focus(){},click(){this.onclick()},append(){},addEventListener(name,fn){this[name]=fn},setAttribute(){},querySelector:el,querySelectorAll:()=>[],getBoundingClientRect:()=>({width:W,height:H,left:0,top:0})}}
 let W,H,api;global.window=global;global.document=el('doc');global.matchMedia=()=>document;global.addEventListener=()=>{};global.scrollTo=()=>{};global.setTimeout=()=>{}
 document.createElement=el;document.createElementNS=(_,tag)=>el(tag)
 global.navigator??={}
@@ -164,7 +164,53 @@ assert.equal(el('#readyBtn').disabled,true)
 api.editCell(3)
 assert.equal(api.validate(),true)
 el('#readyBtn').onclick()
-assert.match(el('#readySummary').innerHTML,/3×3/)
+assert.equal(el('#readySize').textContent,'3×3')
+assert.equal(el('#readyMineCount').textContent,'2')
+assert.equal(el('#readyPlayers').textContent,String(s.players))
+const previewHTML=fs.readFileSync('index.html','utf8')
+assert.doesNotMatch(previewHTML,/如何对齐场地|让起点在画面上方/)
+assert.doesNotMatch(previewHTML.split('id="playerMapScreen"')[1].split('</section>')[0],/💣|💥|炸弹|mine|video|canvas/i)
+const initial={mines:s.mines,rows:s.rows,start:s.start,finish:s.finish,validation:s.validation}
+let previews=0
+for(const lang of ['en','zh']){
+  el('#'+lang+'Btn').onclick()
+  for(const rows of [3,4,5])for(const start of [0,1,2])for(const finish of [rows*3-3,rows*3-2,rows*3-1]){
+    Object.assign(s,{rows,start,finish,mines:new Set([3,5])})
+    assert.ok(api.validate())
+    el('#readyBtn').onclick()
+    assert.equal(el('#readySize').textContent,'3×'+rows)
+    toggle.checked=true
+    toggle.onchange()
+    const before=captures
+    el('#showPlayerMap').onclick()
+    assert.equal(el('#playerMapScreen').active,true)
+    for(const id of ['readyScreen','minesScreen','liveScreen','setupScreen'])assert.equal(el('#'+id).active,false)
+    const content=el('#playerMap').innerHTML
+    const cells=content.match(/<div[^>]*>.*?<\/div>/g)
+    assert.equal(cells.length,rows*3)
+    cells.forEach((cell,i)=>{
+      if(i===start)assert.match(cell,lang==='zh'?/🚩.*起点/:/🚩.*Start/)
+      else if(i===finish)assert.match(cell,lang==='zh'?/🏁.*终点/:/🏁.*Finish/)
+      else assert.equal(cell,'<div></div>')
+    })
+    assert.deepEqual([...s.mines],[3,5])
+    el('#closePlayerMap').onclick()
+    assert.equal(el('#readyScreen').active,true)
+    assert.equal(el('#playerMapScreen').active,false)
+    assert.ok(toggle.checked)
+    assert.equal(captures,before)
+    s.mines=new Set([4])
+    el('#showPlayerMap').onclick()
+    assert.equal(el('#playerMap').innerHTML,content)
+    document.keydown({key:'Escape'})
+    assert.equal(el('#readyScreen').active,true)
+    previews++
+  }
+}
+Object.assign(s,initial)
+api.resetChoice()
+console.log('PASS '+previews+' bilingual player maps, no mine data, recording preserved, close and reopen')
+
 api.editCell(3)
 assert.equal(el('#readyBtn').hidden,true)
 assert.equal(el('#validateBtn').hidden,false)
