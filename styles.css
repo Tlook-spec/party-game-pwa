@@ -59,13 +59,62 @@ html[lang=en] .switch{flex-shrink:0}
 .camera-privacy,.recording-choice p{font-size:14px;line-height:1.55;margin:10px 0;color:#d6e2ee}
 .camera-privacy{border-left:3px solid var(--accent);padding-left:10px}
 .record-row{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;border-bottom:1px solid var(--line);padding-bottom:10px}
-#recordToggle{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;border:1px solid #8595aa;border-radius:20px;background:#36475e;cursor:pointer}
-#recordToggle:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:white}
-#recordToggle:checked{background:var(--accent);border-color:var(--accent)}
-#recordToggle:checked:before{transform:translateX(20px);background:#17220f}
-#recordToggle:focus-visible{outline:2px solid white;outline-offset:4px}
+:is(#recordToggle,#soundToggle){appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;border:1px solid #8595aa;border-radius:20px;background:#36475e;cursor:pointer}
+:is(#recordToggle,#soundToggle):before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:white}
+:is(#recordToggle,#soundToggle):checked{background:var(--accent);border-color:var(--accent)}
+:is(#recordToggle,#soundToggle):checked:before{transform:translateX(20px);background:#17220f}
+:is(#recordToggle,#soundToggle):focus-visible{outline:2px solid white;outline-offset:4px}
 #localNotice{color:var(--accent);font-weight:600}
 #recordInfo p:last-child{margin-bottom:0}
 #recordInfoOn p:first-child,#pauseRecording{color:var(--gold)}
 #recDot[hidden]+#recStatus{color:var(--muted)}
 #noClip{margin:20px auto;font-size:14px}
+
+/* The current action stays beside the explanation, including on short screens. */
+body:not(.framing) #setupStage{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+#cameraPanel .muted{margin:0}
+#setupScreen .sticky-actions,#minesScreen .sticky-actions{
+  bottom:0;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:#0b1220;
+  box-shadow:0 -12px 18px #0b1220ec;border-top:1px solid var(--line)
+}
+.sticky-actions .camera-privacy{font-size:13px;margin:0 0 10px}
+.sticky-actions .button-row{margin-top:8px}
+.sticky-actions .secondary{flex:0 0 25%;padding:10px 4px;font-size:14px}
+.sticky-actions .primary{padding:12px 8px;min-height:52px;font-size:16px}
+.validation-result{font-size:14px;line-height:1.4;margin:0;text-align:center;padding:8px}
+.validation-result.bad{border:1px solid #ff7378}
+.validation-result.ok{font-weight:700}
+#minesScreen .panel{padding:14px}
+.tool-segment{display:grid;grid-template-columns:1.12fr 1fr 1fr}
+.segmented button,.choice b,.field-row>label:first-child,.hint,.muted,.ready-card p{font-size:13px}
+.choice small{font-size:12px;line-height:1.5}
+.segmented button{min-height:40px;padding:8px}
+.tool-segment button{min-height:44px;padding:6px 2px}
+#toolHint{margin:10px 0 0;line-height:1.45}
+.mine-info{display:flex;align-items:center;justify-content:space-between;font-size:14px;color:var(--muted)}
+.mine-info button{padding:8px 14px;min-height:42px;font-size:13px}
+#randomMinesBtn{margin-top:14px;border-color:#91bc61;color:var(--accent);background:#b9f36a0a}
+.number-control button{height:38px;width:38px}
+.field-row{flex-wrap:wrap;margin-top:14px}
+#virtualGridRow{flex-wrap:nowrap}
+.switch{flex:none}
+#sizeChoices{flex:none}
+#setupGridSvg{pointer-events:none}
+#calibrationHandles circle{r:19px}
+.camera-badge{font-size:12px}
+.tap-tip{font-size:12px}
+#recalibrateBtn.next-turn{background:var(--accent);color:#17220f}
+#soundToggle:disabled{opacity:.5}
+@media(max-width:380px){
+  .panel{padding:13px}
+  .choice{padding:11px}
+  #sizeChoices{width:100%}
+  #sizeChoices button{flex:1}
+  .sticky-actions .primary{font-size:14px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  body:not(.framing) #setupScreen .sticky-actions{position:static}
+  #minesScreen .sticky-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;align-items:center}
+  .sticky-actions .button-row{margin:0}
+  .validation-result{font-size:12px}
+}

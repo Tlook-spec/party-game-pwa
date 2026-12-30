@@ -13,7 +13,7 @@ const saved=new Map()
 global.localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)}
 const loadLocale=()=>eval(fs.readFileSync('locale.js','utf8')+'\nlocale')
 const locale=loadLocale()
-eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap,crop,drawBoard,beginCapture,resetChoice,discardClip};\n  // UI wiring'))
+eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap,selectTool,editCell,validate,updateTarget,crop,drawBoard,beginCapture,resetChoice,discardClip};\n  // UI wiring'))
 let {state:s,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap}=api
 s.corners=[{x:.2,y:.14},{x:.8,y:.12},{x:.94,y:.92},{x:.05,y:.8}]
 s.homography=getHomography()
@@ -131,3 +131,80 @@ assert.equal(el('#saveVideoBtn').hidden,true)
 assert.equal(el('#recDot').hidden,true)
 assert.match(el('#recordingMessage').textContent,/failed/)
 console.log('PASS opt-in recording, off path, export, reset, late events, unsupported browser')
+
+el('#zhBtn').onclick()
+el('#newGameBtn').onclick()
+assert.equal(s.tool,'mine')
+for(s.mapMode of ['border-only','existing-grid'])for(s.rows of [3,4,5])for(s.maxJump of [1,2]){
+  s.virtualGrid=false
+  let lines=0
+  api.drawBoard({save(){},restore(){},beginPath(){},stroke(){},moveTo(){},lineTo(){lines++}},390,740)
+  assert.equal(lines,s.mapMode==='border-only'?s.rows+5:4)
+  for(s.start of [0,1,2])for(s.finish of [3*s.rows-3,3*s.rows-2,3*s.rows-1]){
+    api.updateTarget(99)
+    for(let n=1,max=s.mineTarget;n<=max;n++){
+      api.updateTarget(n)
+      el('#randomMinesBtn').onclick()
+      assert.equal(s.mines.size,n)
+      assert.ok(findPath())
+      assert.ok(!s.mines.has(s.start)&&!s.mines.has(s.finish))
+      assert.equal(el('#readyBtn').hidden,false)
+      assert.equal(el('#validateBtn').hidden,true)
+    }
+  }
+}
+Object.assign(s,{start:0,finish:8,rows:3,maxJump:1})
+el('#clearMinesBtn').onclick()
+assert.equal(el('#readyBtn').hidden,true)
+api.updateTarget(4)
+for(const i of [3,4,5])api.editCell(i)
+assert.equal(s.mineTarget,4)
+assert.equal(api.validate(),false)
+assert.equal(el('#readyBtn').disabled,true)
+api.editCell(3)
+assert.equal(api.validate(),true)
+el('#readyBtn').onclick()
+assert.match(el('#readySummary').innerHTML,/3×3/)
+api.editCell(3)
+assert.equal(el('#readyBtn').hidden,true)
+assert.equal(el('#validateBtn').hidden,false)
+assert.equal(s.validation,null)
+el('#clearMinesBtn').onclick()
+assert.equal(el('#clearMinesBtn').disabled,true)
+assert.equal(s.mineTarget,4)
+console.log('PASS grid modes, every board, jump, flag pair and random count, validation reset')
+const cues=[]
+global.gameSounds={play:async name=>cues.push(name),prepare(){},stop(){}}
+el('#soundToggle').checked=true
+s.players=1;s.mines=new Set([4]);solo()
+handleTap(point(1));handleTap(point(4));handleTap(point(4))
+el('#recalibrateBtn').onclick();handleTap(point(8))
+assert.deepEqual(cues,['safe','boom','start','win'])
+solo()
+el('#soundToggle').checked=false
+handleTap(point(1))
+assert.equal(cues.length,4)
+s.players=2;s.playerStates=['playing','waiting']
+el('#endGameBtn').onclick()
+assert.match(el('#resultSubtitle').textContent,/提前/)
+console.log('PASS cues, repeated taps, mute, early finish')
+const audioStarts=[]
+global.AudioContext=class {
+  state='running'
+  decodeAudioData(){return {}}
+  createBufferSource(){return {connect(){},stop(){},start(...args){audioStarts.push(args)}}}
+}
+global.fetch=async url=>({ok:fs.existsSync(url),arrayBuffer:()=>fs.readFileSync(url)})
+const audioEngine=eval(fs.readFileSync('sound.js','utf8')+'\ngameSounds')
+;(async()=>{
+  for(const name of ['start','safe','boom','win'])await audioEngine.play(name)
+  assert.equal(audioStarts.length,4)
+  let end=0
+  for(const [,offset,duration] of audioStarts){
+    assert.ok(duration>0 && duration<=3 && offset>=end)
+    end=offset+duration
+  }
+  assert.ok(end<=5)
+  assert.ok(fs.readFileSync('sw.js','utf8').includes("'./cues.mp3'"))
+  console.log('PASS cached sound file and duration bounds')
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-version="1.5">
+<html lang="zh-CN" data-version="1.6">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=15" />
+  <link rel="stylesheet" href="styles.css?v=16" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.5</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.6</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -27,7 +27,7 @@
       <div class="hero">
         <div class="eyebrow">现实聚会游戏</div>
         <h1>真人扫雷<span>💣</span></h1>
-        <p>现实世界是游戏场地。你负责主持、布雷和记录精彩瞬间。</p>
+        <p>一人拿手机当主持人，其他人凭记忆躲开炸弹，先到终点就赢。</p>
         <button class="primary big" id="newGameBtn">创建新游戏 <span>→</span></button>
       </div>
       <div class="feature-grid">
@@ -44,38 +44,36 @@
     </section>
 
     <section class="screen" id="setupScreen">
-      <div class="section-head"><button class="back" data-back="homeScreen">←</button><div><div class="eyebrow">游戏设置</div><h2>创建真人扫雷</h2></div></div>
-      <div class="stepper"><span class="step active">1 场地</span><i></i><span class="step active">2 规则</span><i></i><span class="step">3 布雷</span></div>
+      <div class="section-head"><button class="back" data-back="homeScreen">←</button><div><div class="eyebrow">第 1 步 / 共 3 步</div><h2>设置场地和规则</h2></div></div>
+
       <div class="panel">
         <h3>现实场地</h3>
         <div class="choice-row" id="mapModeChoices">
-          <button class="choice selected" data-mode="existing-grid"><span>▦</span><b>已有完整格子</b><small>沙滩 / 地砖 / 粉笔格</small></button>
-          <button class="choice" data-mode="border-only"><span>□</span><b>只有外框</b><small>内部没有格线</small></button>
+          <button class="choice selected" data-mode="existing-grid"><span>▦</span><b>已有完整格子</b><small>校准时对齐地面格线</small></button>
+          <button class="choice" data-mode="border-only"><span>□</span><b>只有外框</b><small>只对齐四角，开局自动补格</small></button>
         </div>
         <div class="field-row">
-          <label>地图尺寸</label>
+          <label>地图尺寸（列 × 行）</label>
           <div class="segmented" id="sizeChoices"><button class="selected" data-size="3x3">3 × 3</button><button data-size="3x4">3 × 4</button><button data-size="3x5">3 × 5</button></div>
         </div>
         <div class="field-row" id="virtualGridRow">
-          <label>显示内部格线（含录像）</label>
+          <label for="virtualGridToggle">显示内部格线（含录像）</label>
           <label class="switch"><input type="checkbox" id="virtualGridToggle" checked><span></span></label>
         </div>
         <div class="field-row">
-          <label id="playerLabel">玩家人数</label><div class="number-control"><button id="playersMinus">−</button><strong id="playersCount">4</strong><button id="playersPlus">+</button></div>
+          <label id="playerLabel">玩家人数（不含主持人）</label><div class="number-control"><button id="playersMinus">−</button><strong id="playersCount">4</strong><button id="playersPlus">+</button></div>
         </div>
         <div class="field-row">
           <label>最大向前跳跃</label><div class="segmented compact" id="jumpChoices"><button data-jump="1">1 行</button><button class="selected" data-jump="2">2 行</button></div>
         </div>
         <div id="soloHint" class="hint" hidden>单人挑战 · 同一张地图可反复尝试。每次踩雷计一次失败，直到通关。</div>
-        <div class="field-row" id="discussionRow">
-          <label>玩家之间可以讨论</label><label class="switch"><input type="checkbox" id="discussionToggle" checked><span></span></label>
-        </div>
-        <div class="hint">玩家只知道起点和终点。允许横移、前进和向前斜跳；不能回到已经经过的行。整排炸弹可以存在，但必须能通过跨行跳跃抵达终点。</div>
+
+        <div class="hint">只许横移、前进或向前斜跳，不走回头路。选 2 行可跳过一整排，检查路线时也会按此规则计算。</div>
       </div>
       <div class="panel" id="cameraPanel">
-        <h3>摄像头与地图校准</h3>
-        <p class="camera-privacy">校准只用相机预览，不录像、不录音。画面在本机处理，游戏不会上传。</p>
-        <p class="muted">点击全屏校准，拖动四角框住场地。画面上方为起点侧，校准后请固定手机。</p>
+        <h3>如何对齐场地</h3>
+
+        <p class="muted">让起点在画面上方，拖动四角对齐场地。手机移位后，请重新校准。</p>
         <div class="camera-stage setup-stage" id="setupStage">
           <video id="setupVideo" autoplay muted playsinline></video>
           <div class="camera-placeholder" id="setupPlaceholder"><span>◉</span><b>需要使用摄像头</b><small>允许 Safari 使用后置摄像头</small></div>
@@ -94,35 +92,41 @@
           <button class="secondary" id="frameReset">重置四角</button>
           <button class="primary" id="frameDone">确认范围</button>
         </div>
-        <div class="button-row"><button class="secondary" id="cameraStartBtn">全屏校准</button><button class="secondary" id="resetCornersBtn">重置四角</button></div>
-        <div class="hint warning-hint">使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
+        </div>
+      <div class="sticky-actions"><p class="camera-privacy">校准只用相机预览，不录像、不录音。画面在本机处理，游戏不会上传。</p>
+        <button class="primary full" id="cameraStartBtn">开启相机并校准 →</button>
       </div>
-      <div class="button-row sticky-actions"><button class="secondary" data-back="homeScreen">取消</button><button class="primary" id="toMinesBtn">下一步：设置炸弹 →</button></div>
     </section>
 
     <section class="screen" id="minesScreen">
-      <div class="section-head"><button class="back" data-back="setupScreen">←</button><div><div class="eyebrow">布置雷区</div><h2>设置起点、终点和炸弹</h2></div></div>
+      <div class="section-head"><button class="back" data-back="setupScreen">←</button><div><div class="eyebrow">第 2 步 / 共 3 步</div><h2>布雷并检查路线</h2></div></div>
       <div class="panel">
-        <div class="field-row"><label>设置工具</label><div class="segmented tool-segment"><button class="selected" data-tool="start">🚩 起点</button><button data-tool="finish">🏁 终点</button><button data-tool="mine">💣 炸弹</button><button data-tool="erase">橡皮擦</button></div></div>
-        <p class="muted" id="toolHint">先点击一个格子设置起点。起点默认在第一行。</p>
+        <div class="segmented tool-segment">
+          <button class="selected" data-tool="mine">💣 炸弹</button>
+          <button data-tool="start">🚩 起点</button>
+          <button data-tool="finish">🏁 终点</button>
+        </div>
+        <p class="muted" id="toolHint">起终点已设好。点格子放雷，再点移除，或在下方随机布雷。</p>
         <div class="map-editor-wrap"><div class="map-editor" id="mapEditor"></div></div>
-        <div class="map-legend"><span>🚩 起点</span><span>🏁 终点</span><span>💣 未触发</span><span>💥 已触发</span></div>
+        <div class="mine-info"><strong id="placedCount"></strong><button class="secondary" id="clearMinesBtn">清空炸弹</button></div>
       </div>
       <div class="panel">
-        <h3>布雷方式</h3>
-        <div class="button-row"><button class="secondary" id="randomMinesBtn">✦ 随机布雷</button><button class="secondary" id="clearMinesBtn">清空炸弹</button></div>
-        <p class="muted" id="randomHint">随机布雷仅在有明确格线（现实格线或辅助格线）时开放。</p>
+        <h3>也可以随机布雷</h3>
+        <p class="muted">随机布雷会替换现有炸弹，保留起终点并自动检查路线。</p>
         <div class="field-row"><label>随机炸弹数量</label><div class="number-control"><button id="mineMinus">−</button><strong id="mineCount">3</strong><button id="minePlus">+</button></div></div>
-        <button class="secondary full" id="validateBtn">检查地图是否可通关</button>
-        <div class="validation-result" id="validationResult">尚未检查地图</div>
+        <button class="secondary full" id="randomMinesBtn">✦ 随机布雷</button>
       </div>
-      <div class="button-row sticky-actions"><button class="secondary" data-back="setupScreen">上一步</button><button class="primary" id="readyBtn" disabled>锁定地图并继续 →</button></div>
+      <div class="sticky-actions">
+        <div class="validation-result" role="status" id="validationResult">布雷后，检查是否有路可走。</div>
+        <div class="button-row"><button class="secondary" data-back="setupScreen">上一步</button><button class="primary" id="validateBtn">检查地图能否通关 →</button><button class="primary" id="readyBtn" hidden disabled>锁定地图并继续 →</button></div></div>
     </section>
 
     <section class="screen" id="readyScreen">
-      <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">准备就绪</div><h2>准备开局</h2></div></div>
-      <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>请确认现实中的起点和终点标记清楚。玩家不要查看主持人屏幕。</p><div class="summary-grid" id="readySummary"></div></div>
+      <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">第 3 步 / 共 3 步</div><h2>准备开局</h2></div></div>
+      <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>告诉玩家起点和终点，别让他们看到屏幕。主持人看落点，手动点对应的格子。</p><div class="summary-grid" id="readySummary"></div></div>
       <div class="panel recording-choice">
+        <label for="soundToggle" class="record-row"><strong>游戏音效</strong><input type="checkbox" role="switch" id="soundToggle" checked></label>
+        <p>想听通过音效，请依次点每个落脚格。也可以只点炸弹和终点。录像始终无声。</p>
         <label for="recordToggle" class="record-row">
           <strong>本局录像</strong>
           <input id="recordToggle" type="checkbox" role="switch" autocomplete="off" aria-describedby="localNotice recordInfo">
@@ -145,7 +149,7 @@
         <video id="liveVideo" autoplay muted playsinline></video>
         <canvas id="liveCanvas"></canvas>
         <div class="camera-placeholder" id="livePlaceholder"><b>摄像头未启动</b></div>
-        <div class="tap-tip" id="tapTip">点击炸弹或终点</div>
+        <div class="tap-tip" id="tapTip">逐步点落脚格，或只点炸弹和终点</div>
       </div>
       <div class="live-controls">
         <div class="live-actions"><button class="secondary" id="pauseBtn">Ⅱ 暂停</button><button class="secondary" id="recalibrateBtn">⌖ 重新校准</button><button class="danger-outline" id="endGameBtn">结束</button></div>
@@ -168,15 +172,16 @@
         <p class="muted" id="recordingMessage" role="status"></p>
         <button class="primary full" id="saveVideoBtn" hidden>↓ 保存 / 分享视频</button>
       </div>
-      <button class="secondary full" id="newRoundBtn">再玩一局</button>
+      <button class="secondary full" id="newRoundBtn">沿用地图再玩</button>
       <button class="text-button full" id="homeBtn">返回首页</button>
     </section>
   </main>
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="locale.js?v=15"></script>
-  <script src="updates.js?v=15"></script>
-  <script src="app.js?v=15"></script>
+  <script src="locale.js?v=16"></script>
+  <script src="updates.js?v=16"></script>
+  <script src="sound.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
