@@ -115,7 +115,7 @@
     for(const k of ends)lines[i][k]=origin[k]+delta
   }
   function renderEditor(){const el=$('#mapEditor');el.style.gridTemplateColumns=`repeat(${state.cols},1fr)`;el.innerHTML='';for(let i=0;i<state.rows*state.cols;i++){const b=document.createElement('button');b.className='cell';b.dataset.cell=i;const r=rc(i);if(i===state.start){b.textContent='🚩';b.classList.add('start')}else if(i===state.finish){b.textContent='🏁';b.classList.add('finish')}else if(state.triggered.has(i)){b.textContent='💥';b.classList.add('triggered')}else if(state.mines.has(i)){b.textContent='💣';b.classList.add('mine')}else b.textContent='·';b.addEventListener('click',()=>editCell(i));el.append(b)}
-    $('#placedCount').textContent=pick('已放 '+state.mines.size+' 颗炸弹',state.mines.size+' placed')
+    $('#placedCount').textContent=pick('已放 '+state.mines.size+' 颗炸弹',state.mines.size+(state.mines.size===1?' mine placed':' mines placed'))
     $('#clearMinesBtn').disabled=!state.mines.size
     updateTarget(state.mineTarget)
   }
@@ -148,7 +148,7 @@
     if(!path)validationUI(null,t('✕ 当前地图没有安全路线，请移除或移动炸弹。'),'bad')
     else validationUI(path,state.mines.size?
       pick('✓ 有安全路线，最少 '+(path.length-1)+' 步','✓ Safe path · Minimum moves: '+(path.length-1)):
-      pick('练习地图 · 没有炸弹，可直接通关','Practice · No mines on this course'),'ok')
+      pick('练习地图 · 没有炸弹，可直接通关','Practice · No mines. The path is clear.'),'ok')
     return !!path
   }
   function randomMines(){
@@ -344,45 +344,19 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
   const soundCheck=$('#soundToggle')
   let lastCue=0
   try{soundCheck.checked=localStorage.getItem('party-sound')!=='off'}catch{soundCheck.checked=true}
-  function renderSound(){
-    const on=soundCheck.checked
-    $('#testSound').textContent=on?t('▶ 试听 Start'):pick('开启并试听','Enable & test')
-    $('#testStatus').hidden=true
-  }
-  function setSound(on){
-    soundCheck.checked=on
-    try{localStorage.setItem('party-sound',on?'on':'off')}catch{}
-    renderSound()
-    if(!on){
+  soundCheck.onchange=()=>{
+    const enabled=soundCheck.checked
+    try{localStorage.setItem('party-sound',enabled?'on':'off')}catch{}
+    if(!enabled){
       lastCue++
       if(typeof gameSounds!=='undefined')gameSounds.stop()
     }
   }
-  async function cue(name,notice){
+  async function cue(name){
     if(!soundCheck.checked)return
     const ticket=++lastCue
-    if(notice){
-      notice.hidden=false
-      notice.textContent=pick('正在试听…','Testing…')
-    }
-    try{
-      await gameSounds.play(name)
-      if(notice&&lastCue===ticket)notice.textContent=pick(
-        '没听到 Start？请调高媒体音量、关闭静音并检查蓝牙耳机。','No sound? Turn up media volume, turn off silent mode and check Bluetooth.')
-    }catch{
-      if(ticket!==lastCue)return
-      if(notice)notice.textContent=pick('无法播放，请重新点试听或检查更新。','Playback failed. Tap again or check for updates.')
-      else toast(t('音效暂时不可用，游戏可继续。'))
-    }
-  }
-  function toggleSound(on){
-    setSound(on)
-    if(on)cue('safe')
-  }
-  soundCheck.onchange=()=>toggleSound(soundCheck.checked)
-  $('#testSound').onclick=()=>{
-    if(!soundCheck.checked)setSound(true)
-    return cue('start',$('#testStatus'))
+    try{await gameSounds.play(name)}
+    catch{if(ticket===lastCue)toast(t('音效暂时不可用，游戏可继续。'))}
   }
   function nextPlayer(){
     if(state.players===1){
@@ -392,7 +366,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
       cue('start');log('Retry',{attempt:state.attempt});updateLivePlayer();return
     }
     let n=state.currentPlayer+1;while(n<state.playerStates.length&&state.playerStates[n]!=='waiting')n++;if(n>=state.playerStates.length){finishGame(null);return}state.currentPlayer=n;state.playerStates[n]='playing';state.playerPositions[n]=state.start;state.playerVisited[n]=new Set([state.start]);updateLivePlayer();cue('start');log('PlayerStart')}
-  function finishGame(winner){if(state.finishing)return;state.finishing=true;state.gameStatus='finished';log(winner!==null?'Winner':'GameEnd',{winner:winner!==null?winner+1:null});const duration=Math.max(0,Math.round((Date.now()-state.gameStartedAt)/1000));$('#resultEmoji').textContent=winner!==null?'🏆':'🎮';$('#resultTitle').textContent=winner!==null?pick(`玩家 ${winner+1} 获胜！`,`PLAYER ${winner+1} WIN!`):t('游戏结束');$('#resultSubtitle').textContent=winner!==null?t('第一个成功抵达终点的人获胜！'):(state.playerStates.every(s=>s==='out')?t('所有玩家都已出局。'):t('主持人提前结束了本局。'));$('#resultSummary').innerHTML=`<div><b>${state.playerStates.length}</b><small>${t('玩家人数')}</small></div><div><b>${state.triggered.size}</b><small>${t('触发炸弹')}</small></div><div><b>${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}</b><small>${t('游戏时长')}</small></div>`;if(state.players===1){
+  function finishGame(winner){if(state.finishing)return;state.finishing=true;state.gameStatus='finished';log(winner!==null?'Winner':'GameEnd',{winner:winner!==null?winner+1:null});const duration=Math.max(0,Math.round((Date.now()-state.gameStartedAt)/1000));$('#resultEmoji').textContent=winner!==null?'🏆':'🎮';$('#resultTitle').textContent=winner!==null?pick(`玩家 ${winner+1} 获胜！`,`Player ${winner+1} wins!`):t('游戏结束');$('#resultSubtitle').textContent=winner!==null?t('第一个成功抵达终点的人获胜！'):(state.playerStates.every(s=>s==='out')?t('所有玩家都已出局。'):t('主持人提前结束了本局。'));$('#resultSummary').innerHTML=`<div><b>${state.playerStates.length}</b><small>${t('玩家人数')}</small></div><div><b>${state.triggered.size}</b><small>${t('触发炸弹')}</small></div><div><b>${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}</b><small>${t('游戏时长')}</small></div>`;if(state.players===1){
       const won=winner!==null
       $('#resultTitle').textContent=won?pick('第 '+state.attempt+' 次通关成功',`Won on try ${state.attempt}!`):t('挑战结束')
       $('#resultSubtitle').textContent=pick('共尝试 '+state.attempt+' 次，踩雷失败 '+state.failures+' 次',`Attempts: ${state.attempt} · Failures: ${state.failures}`)
@@ -407,7 +381,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     $('#recalibrateBtn').textContent=out?(state.players===1?t('再试一次'):state.currentPlayer+1===state.players?t('结束本轮'):t('下一位玩家')):t('重新校准')
     $('#tapTip').textContent=out?(state.players===1?t('踩雷了，请回到起点'):(state.currentPlayer+1===state.players?t('本轮结束'):t('已出局 · 请交接'))):t('逐步点落脚格，或只点炸弹和终点')
   }
-  function handleTap(e){if(state.gameStatus!=='playing')return;const i=cellAtCanvasTap(e);if(i===null){toast(t('点击位置不在地图外框内'));return}const {r,c}=rc(i);const current=state.playerPositions[state.currentPlayer];if(i===current){toast(t('玩家已经在这个位置'));return}if(!state.mines.has(i)&&i!==state.finish&&!neighbors(current).includes(i)){toast(pick('这一步不符合规则：不能回到前面的行，最多向前跨 '+state.maxJump+' 行',`No backtracking. Max rows per jump: ${state.maxJump}.`));return}if(state.playerVisited[state.currentPlayer]?.has(i)){toast(t('不能重复踩已经走过的格子'));return}log('HostCellSelected',{row:r,col:c});if(state.mines.has(i)){cue('boom');state.gameStatus='out';state.safeUntil=0;state.failures++;state.wasHit=state.triggered.has(i);state.hit=i;state.triggered.add(i);state.playerStates[state.currentPlayer]='out';log('MineTriggered',{row:r,col:c});log('PlayerOut',{row:r,col:c});flash('BOOM!');toast(state.players===1?pick('失败 '+state.failures+' 次',`Failures: ${state.failures}`):pick(`玩家 ${state.currentPlayer+1} 出局`,`Player ${state.currentPlayer+1} OUT`));renderPlayers();outControls(true)}else if(i===state.finish){state.playerStates[state.currentPlayer]='winner';state.playerPositions[state.currentPlayer]=i;cue('win');state.safeUntil=0;flash(t('胜利！'));finishGame(state.currentPlayer)}else{state.playerPositions[state.currentPlayer]=i;state.playerVisited[state.currentPlayer].add(i);state.safeUntil=Date.now()+650;cue('safe');}}
+  function handleTap(e){if(state.gameStatus!=='playing')return;const i=cellAtCanvasTap(e);if(i===null){toast(t('点击位置不在地图外框内'));return}const {r,c}=rc(i);const current=state.playerPositions[state.currentPlayer];if(i===current){toast(t('玩家已经在这个位置'));return}if(!state.mines.has(i)&&i!==state.finish&&!neighbors(current).includes(i)){toast(pick('这一步不符合规则：不能回到前面的行，最多向前跨 '+state.maxJump+' 行',`Invalid move. No backtracking. Jump forward up to ${state.maxJump} ${state.maxJump===1?'row':'rows'}.`));return}if(state.playerVisited[state.currentPlayer]?.has(i)){toast(t('不能重复踩已经走过的格子'));return}log('HostCellSelected',{row:r,col:c});if(state.mines.has(i)){cue('boom');state.gameStatus='out';state.safeUntil=0;state.failures++;state.wasHit=state.triggered.has(i);state.hit=i;state.triggered.add(i);state.playerStates[state.currentPlayer]='out';log('MineTriggered',{row:r,col:c});log('PlayerOut',{row:r,col:c});flash('BOOM!');toast(state.players===1?pick('失败 '+state.failures+' 次',`Failures: ${state.failures}`):pick(`玩家 ${state.currentPlayer+1} 出局`,`Player ${state.currentPlayer+1} OUT`));renderPlayers();outControls(true)}else if(i===state.finish){state.playerStates[state.currentPlayer]='winner';state.playerPositions[state.currentPlayer]=i;cue('win');state.safeUntil=0;flash(t('胜利！'));finishGame(state.currentPlayer)}else{state.playerPositions[state.currentPlayer]=i;state.playerVisited[state.currentPlayer].add(i);state.safeUntil=Date.now()+650;cue('safe');}}
   function recordingChoice() {
     const enabled=$('#recordToggle').checked
     $('#previewOnly').hidden=enabled
@@ -522,7 +496,6 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     selectTool('mine')
     state.mineTarget=3
     layout=evenGrid()
-    renderSound()
     setPlayers(state.players)
     state.mines.clear();state.triggered.clear();state.start=0;state.finish=state.rows*state.cols-1;invalidate();showScreen('setupScreen');renderEditor();updateCornersSvg()};$$('[data-back]').forEach(b=>b.onclick=()=>{if(b.dataset.back==='setupScreen')release();if(b.dataset.back==='minesScreen')selectTool('mine');showScreen(b.dataset.back)});
   $$('#mapModeChoices .choice').forEach(b=>b.onclick=()=>{ $$('#mapModeChoices .choice').forEach(x=>x.classList.toggle('selected',x===b));state.mapMode=b.dataset.mode;$('#virtualGridRow').hidden=state.mapMode==='border-only';updateSetupGrid();renderEditor()});
@@ -535,7 +508,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     $('#soloHint').hidden=state.players!==1
     if(state.players===1)try{
       const last=JSON.parse(localStorage.getItem('party-solo-last'))
-      if(last)$('#soloHint').textContent=pick('踩雷后可继续挑战。上次'+(last.won?'第 '+last.attempt+' 次成功':'未通关')+'，失败 '+last.failures+' 次。','Retry after each hit. Last game: '+(last.won?'won on try '+last.attempt:'unfinished')+' · Failures: '+last.failures)
+      if(last)$('#soloHint').textContent=pick('踩雷后可继续挑战。上次'+(last.won?'第 '+last.attempt+' 次成功':'未通关')+'，失败 '+last.failures+' 次。','Retry after each hit. Last game: '+(last.won?'won on try '+last.attempt:'not cleared')+' · Failures: '+last.failures)
     }catch{}
   }
   $('#playersMinus').onclick=()=>setPlayers(state.players-1)
@@ -586,7 +559,6 @@ $('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');openFrame();to
   let refreshUpdates
   locale.init(()=>{
     refreshUpdates?.()
-    renderSound()
     setPlayers(state.players)
     renderEditor()
     $('#offlinePill').textContent=t(offlineReady?'离线可用':'检查缓存中')
@@ -595,7 +567,7 @@ $('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');openFrame();to
     $('#cameraBadge').textContent=t('相机未开启')
     $('#toast').classList.remove('show')
   })
-  renderSound();updateCornersSvg();renderEditor()
+  updateCornersSvg();renderEditor()
   if(typeof setupUpdates==='function')refreshUpdates=setupUpdates({
     pick,
     onCacheReady(){offlineReady=true;$('#offlinePill').textContent=t('离线可用')},

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-version="1.7">
+<html lang="zh-CN" data-version="1.7.1">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=171" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.7</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.7.1</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -66,12 +66,10 @@
         <div class="field-row">
           <label>最大向前跳跃</label><div class="segmented compact" id="jumpChoices"><button data-jump="1">1 行</button><button class="selected" data-jump="2">2 行</button></div>
         </div>
-        <div class="sound-row">
-          <label for="soundToggle"><strong>游戏音效</strong><input type="checkbox" role="switch" id="soundToggle" autocomplete="off" checked></label>
-          <button id="testSound" class="listen">▶ 试听 Start</button>
-        </div>
-        <p id="testStatus" role="status" hidden></p>
-        <p class="sound-note">想听通过音效，请依次点每个落脚格。也可以只点炸弹和终点。录像始终无声。</p>
+        <label for="soundToggle" class="sound-row">
+          <span>游戏音效</span>
+          <input type="checkbox" role="switch" id="soundToggle" autocomplete="off" checked>
+        </label>
         <div id="soloHint" class="hint" hidden>单人挑战 · 同一张地图可反复尝试。每次踩雷计一次失败，直到通关。</div>
 
         <div class="hint">只许横移、前进或向前斜跳，不走回头路。选 2 行可跳过一整排，检查路线时也会按此规则计算。</div>
@@ -149,7 +147,7 @@
     </section>
 
     <section class="screen live-screen" id="liveScreen">
-      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span id="recDot" class="rec-dot" hidden></span><span id="recStatus">未录制</span><small id="elapsed">00:00</small></div></div>
+      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer"></strong></div><div class="live-status"><span id="recDot" class="rec-dot" hidden></span><span id="recStatus">未录制</span><small id="elapsed">00:00</small></div></div>
       <div class="camera-stage live-stage" id="liveStage">
         <video id="liveVideo" autoplay muted playsinline></video>
         <canvas id="liveCanvas"></canvas>
@@ -168,7 +166,7 @@
     </section>
 
     <section class="screen" id="resultScreen">
-      <div class="result-hero"><div class="result-emoji" id="resultEmoji">🏆</div><div class="eyebrow">本局结束</div><h1 id="resultTitle">PLAYER 1 WIN!</h1><p id="resultSubtitle">精彩的一局！</p></div>
+      <div class="result-hero"><div class="result-emoji" id="resultEmoji">🏆</div><div class="eyebrow">本局结束</div><h1 id="resultTitle"></h1><p id="resultSubtitle"></p></div>
       <div class="summary-grid result-summary" id="resultSummary"></div>
       <p id="noClip" class="fineprint">本局未录像</p>
       <div class="panel" id="clipPanel" hidden>
@@ -184,10 +182,10 @@
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="locale.js?v=17"></script>
-  <script src="updates.js?v=17"></script>
-  <script src="audio-clips.js?v=17"></script>
-  <script src="sound.js?v=17"></script>
-  <script src="app.js?v=17"></script>
+  <script src="locale.js?v=171"></script>
+  <script src="updates.js?v=171"></script>
+  <script src="audio-clips.js?v=171"></script>
+  <script src="sound.js?v=171"></script>
+  <script src="app.js?v=171"></script>
 </body>
 </html>

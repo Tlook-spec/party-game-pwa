@@ -188,28 +188,44 @@ s.players=2;s.playerStates=['playing','waiting']
 el('#endGameBtn').onclick()
 assert.match(el('#resultSubtitle').textContent,/提前/)
 console.log('PASS cues, repeated taps, mute, early finish')
-el('#testSound').onclick()
-assert.equal(cues.at(-1),'start')
-assert.equal(el('#testStatus').hidden,false)
-assert.equal(saved.get('party-sound'),'on')
 const html=fs.readFileSync('index.html','utf8')
 const setup=html.match(/<section[^>]*id="setupScreen"[^>]*>([\s\S]*?)<\/section>/)[1]
-for(const id of ['soundToggle','testSound']){
-  assert.equal(html.split('id="'+id+'"').length,2)
-  assert.ok(setup.includes('id="'+id+'"'))
-}
-assert.doesNotMatch(html,/readyTest|liveSound|homeSound/)
-el('#soundToggle').checked=false
-el('#soundToggle').onchange()
+assert.equal(html.split('id="soundToggle"').length,2)
+assert.ok(setup.includes('id="soundToggle"'))
+const appSource=fs.readFileSync('app.js','utf8')
+const languageSource=fs.readFileSync('locale.js','utf8')
+assert.doesNotMatch(html+appSource+languageSource,/testSound|testStatus|readyTest|liveSound|homeSound|试听|没听到 Start|想听通过音效|Test Start|safe chimes|Bluetooth/)
+const checked=el('#soundToggle')
+checked.checked=false
+checked.onchange()
 assert.equal(saved.get('party-sound'),'off')
-assert.match(el('#testSound').textContent,/开启并试听/)
-el('#testSound').onclick()
-assert.equal(el('#soundToggle').checked,true)
+checked.checked=true
+checked.onchange()
 assert.equal(saved.get('party-sound'),'on')
-el('#enBtn').onclick()
-assert.match(el('#testSound').textContent,/Test Start/)
-console.log('PASS setup only sound switch, test, stored preference, language')
-
+assert.equal(cues.length,4)
+const chinese=nodes.map(n=>n.data)
+const entries=JSON.parse(languageSource.split('const english = ')[1].split('\n  let en')[0])
+for(const [key,value] of Object.entries(entries)){
+  assert.ok(value.trim()&&!/[一-龥]/.test(value),key)
+  assert.ok((appSource+html).includes(key),key)
+}
+for(const [,key] of appSource.matchAll(/\b(?:t|fail)\('([^']+)'\)/g))assert.ok(entries[key],key)
+for(const id of ['enBtn','zhBtn','enBtn']){
+  el('#'+id).onclick()
+  const en=id==='enBtn'
+  assert.equal(checked.checked,true)
+  assert.deepEqual(nodes.map(n=>n.data),chinese.map(k=>en?(entries[k]??k):k))
+  for(const [key,value] of Object.entries(entries))assert.equal(locale.t(key),en?value:key)
+  for(const tool of ['mine','finish','start']){
+    api.selectTool(tool)
+    assert.equal(/[一-龥]/.test(el('#toolHint').textContent),!en)
+  }
+  api.resetChoice()
+  assert.equal(el('#startGameBtn').textContent,en?'Start game':'开始游戏')
+  assert.equal(locale.t('重置四角'),en?'Reset corners':'重置四角')
+  assert.equal(locale.t('游戏音效'),en?'Game sounds':'游戏音效')
+}
+console.log('PASS setup toggle only, no preview, '+Object.keys(entries).length+' translations and round-trip language changes')
 global.requestAnimationFrame=()=>1
 global.cancelAnimationFrame=()=>{}
 el('#calibrationSvg').setPointerCapture=()=>{}
