@@ -188,23 +188,66 @@ s.players=2;s.playerStates=['playing','waiting']
 el('#endGameBtn').onclick()
 assert.match(el('#resultSubtitle').textContent,/提前/)
 console.log('PASS cues, repeated taps, mute, early finish')
-const audioStarts=[]
+el('#testSound').onclick()
+assert.equal(cues.at(-1),'start')
+assert.equal(el('#testStatus').hidden,false)
+assert.equal(saved.get('party-sound'),'on')
+el('#liveSound').onclick()
+assert.equal(saved.get('party-sound'),'off')
+assert.equal(el('#soundToggle').checked,false)
+assert.match(el('#homeSound').textContent,/已关/)
+el('#homeSound').onclick()
+assert.equal(el('#soundToggle').checked,true)
+assert.match(el('#liveSound').textContent,/音效开/)
+el('#enBtn').onclick()
+assert.match(el('#homeSound').textContent,/Sound on/)
+el('#readyTest').onclick()
+assert.equal(el('#readyTestStatus').hidden,false)
+assert.equal(cues.at(-1),'start')
+console.log('PASS home test, ready test, live switch, stored preference, language')
+const partyClips=eval(fs.readFileSync('audio-clips.js','utf8')+'\npartyClips')
+assert.match(fs.readFileSync('sw.js','utf8'),/audio-clips.js/)
+const audioStarts=[],direct=[]
+let mode='ok',unlock,media
+global.Audio=class {
+  constructor(){media=this}
+  play(){
+    this.paused=false
+    direct.push(this.src)
+    if(mode==='denied')return Promise.reject(Error('blocked'))
+    if(mode==='delay')return new Promise((_,reject)=>unlock=reject)
+    return Promise.resolve()
+  }
+  pause(){this.paused=true}
+}
 global.AudioContext=class {
-  state='running'
-  decodeAudioData(){return {}}
+  state='suspended'
+  async resume(){this.state='running'}
+  decodeAudioData(bytes){assert.ok(bytes.byteLength>1000);return Promise.resolve({duration:1.2})}
   createBufferSource(){return {connect(){},stop(){},start(...args){audioStarts.push(args)}}}
 }
-global.fetch=async url=>({ok:fs.existsSync(url),arrayBuffer:()=>fs.readFileSync(url)})
 const audioEngine=eval(fs.readFileSync('sound.js','utf8')+'\ngameSounds')
 ;(async()=>{
-  for(const name of ['start','safe','boom','win'])await audioEngine.play(name)
-  assert.equal(audioStarts.length,4)
-  let end=0
-  for(const [,offset,duration] of audioStarts){
-    assert.ok(duration>0 && duration<=3 && offset>=end)
-    end=offset+duration
+  for(const name of ['start','safe','boom','win']){
+    const playing=audioEngine.play(name)
+    assert.equal(direct.at(-1),partyClips[name])
+    await playing
+    assert.equal(media.paused,false)
   }
-  assert.ok(end<=5)
-  assert.ok(fs.readFileSync('sw.js','utf8').includes("'./cues.mp3'"))
-  console.log('PASS cached sound file and duration bounds')
+  assert.equal(new Set(direct).size,4)
+  assert.equal(audioStarts.length,0)
+  audioEngine.stop()
+  assert.equal(media.paused,true)
+  mode='delay'
+  const late=audioEngine.play('start')
+  mode='ok'
+  await audioEngine.play('win')
+  unlock(Error('old'))
+  await late
+  assert.equal(media.paused,false)
+  assert.equal(audioStarts.length,0)
+  mode='denied'
+  await audioEngine.play('safe')
+  assert.deepEqual(audioStarts,[[0,0,1.2]])
+  console.log('PASS instant media play, stop, late rejection, Web Audio fallback')
 })().catch(e=>{console.error(e);process.exitCode=1})

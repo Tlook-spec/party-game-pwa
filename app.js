@@ -213,19 +213,62 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     }
     state.playerStates.forEach((p,i)=>{const s=document.createElement('span');s.className='player-chip'+(i===state.currentPlayer?' current':'')+(p==='out'?' out':'');s.textContent=`P${i+1} ${p==='out'?t('出局'):p==='winner'?t('获胜'):i===state.currentPlayer?t('当前'):t('等待')}`;strip.append(s)})}
   function updateLivePlayer(){const p=state.currentPlayer+1;$('#livePlayer').textContent=state.players===1?t('单人挑战'):pick(`玩家 ${p}`,`PLAYER ${p}`);renderPlayers()}
-  function primeSound(){
-    if(typeof gameSounds!=='undefined' && $('#soundToggle').checked){
-      try{gameSounds.prepare()}catch{}
+  const soundCheck=$('#soundToggle')
+  let lastCue=0
+  try{soundCheck.checked=localStorage.getItem('party-sound')!=='off'}catch{soundCheck.checked=true}
+  function renderSound(){
+    const on=soundCheck.checked
+    for(const id of ['#homeSound','#liveSound']){
+      const button=$(id)
+      button.setAttribute('aria-pressed',String(on))
+      button.setAttribute('aria-label',t('游戏音效'))
+      button.textContent=id==='#homeSound'?
+        (on?t('🔊 游戏音效已开'):pick('🔇 游戏音效已关','🔇 Sound off')):
+        (on?t('🔊 音效开'):pick('🔇 音效关','🔇 Off'))
+    }
+    for(const id of ['#testSound','#readyTest']){
+      $(id).textContent=on?t('▶ 试听 Start'):pick('开启并试听','Enable & test')
+    }
+    $('#testStatus').hidden=$('#readyTestStatus').hidden=true
+  }
+  function setSound(on){
+    soundCheck.checked=on
+    try{localStorage.setItem('party-sound',on?'on':'off')}catch{}
+    renderSound()
+    if(!on){
+      lastCue++
+      if(typeof gameSounds!=='undefined')gameSounds.stop()
     }
   }
-  function cue(name){
-    if(typeof gameSounds==='undefined'||!$('#soundToggle').checked)return
-    gameSounds.play(name).catch(()=>toast(t('音效暂时不可用，游戏可继续。')))
+  async function cue(name,notice){
+    if(!soundCheck.checked)return
+    const ticket=++lastCue
+    if(notice){
+      notice.hidden=false
+      notice.textContent=pick('正在试听…','Testing…')
+    }
+    try{
+      await gameSounds.play(name)
+      if(notice&&lastCue===ticket)notice.textContent=pick(
+        '没听到 Start？请调高媒体音量、关闭静音并检查蓝牙耳机。','No sound? Turn up media volume, turn off silent mode and check Bluetooth.')
+    }catch{
+      if(ticket!==lastCue)return
+      if(notice)notice.textContent=pick('无法播放，请重新点试听或检查更新。','Playback failed. Tap again or check for updates.')
+      else toast(t('音效暂时不可用，游戏可继续。'))
+    }
   }
-  $('#soundToggle').onchange=()=>{
-    if($('#soundToggle').checked)cue('safe')
-    else gameSounds.stop()
+  function toggleSound(on){
+    setSound(on)
+    if(on)cue('safe')
   }
+  soundCheck.onchange=()=>toggleSound(soundCheck.checked)
+  $('#homeSound').onclick=$('#liveSound').onclick=()=>toggleSound(!soundCheck.checked)
+  function testSound(id){
+    if(!soundCheck.checked)setSound(true)
+    return cue('start',$(id))
+  }
+  $('#testSound').onclick=()=>testSound('#testStatus')
+  $('#readyTest').onclick=()=>testSound('#readyTestStatus')
   function nextPlayer(){
     if(state.players===1){
       state.attempt=state.failures+1
@@ -363,7 +406,7 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     state.gameStatus='setup'
     selectTool('mine')
     state.mineTarget=3
-    primeSound()
+    renderSound()
     setPlayers(state.players)
     state.mines.clear();state.triggered.clear();state.start=0;state.finish=state.rows*state.cols-1;invalidate();showScreen('setupScreen');renderEditor();updateCornersSvg()};$$('[data-back]').forEach(b=>b.onclick=()=>{if(b.dataset.back==='setupScreen')release();if(b.dataset.back==='minesScreen')selectTool('mine');showScreen(b.dataset.back)});
   $$('#mapModeChoices .choice').forEach(b=>b.onclick=()=>{ $$('#mapModeChoices .choice').forEach(x=>x.classList.toggle('selected',x===b));state.mapMode=b.dataset.mode;$('#virtualGridRow').hidden=state.mapMode==='border-only';updateSetupGrid();renderEditor()});
@@ -426,6 +469,7 @@ $('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');openFrame();to
   let refreshUpdates
   locale.init(()=>{
     refreshUpdates?.()
+    renderSound()
     setPlayers(state.players)
     renderEditor()
     $('#offlinePill').textContent=t(offlineReady?'离线可用':'检查缓存中')
@@ -434,7 +478,7 @@ $('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');openFrame();to
     $('#cameraBadge').textContent=t('相机未开启')
     $('#toast').classList.remove('show')
   })
-  updateCornersSvg();renderEditor()
+  renderSound();updateCornersSvg();renderEditor()
   if(typeof setupUpdates==='function')refreshUpdates=setupUpdates({
     pick,
     onCacheReady(){offlineReady=true;$('#offlinePill').textContent=t('离线可用')},

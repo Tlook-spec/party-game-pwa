@@ -1,4 +1,4 @@
-# Party Game PWA — 真人扫雷 V1.6
+# Party Game PWA — 真人扫雷 V1.6.1
 
 A zero-backend, static PWA prototype. No accounts, database, paid API, or server-side code.
 
@@ -38,11 +38,11 @@ Then open `http://localhost:8000` on the same device. For iPhone testing, publis
 
 Use a flat, non-slippery area with enough room between cells. Avoid roads, rocks, water edges, sharp objects, and crowded spaces. The app is a game controller, not a physical safety monitor.
 
-## V1.6 试玩
+## V1.6.1 试玩
 用后置镜头拍全场地，画面上方为起点侧。校准后，按相同方向在编辑器布雷。手动模式仍以逻辑格为准，辅助线按透视等分，暂不能单独拖动。主持人判断实际路线，只点炸弹及终点即可。踩过的雷仍有效。出局后选择撤销或换人，撤销不能抹去已录画面。在准备开局页可选择录像，每局默认关闭。录像无声，离开结果页前请保存。请固定机位，调整方向后重新对齐。
 
 运行 node smoke.cjs 检查坐标与轮次。测试使用模拟界面，不涉及相机及视频编码。
 
-## V1.6
-点格子放雷，再点移除。手动布雷后先检查再锁定。随机布雷会自动检查。主持人点安全格可播放通过音效，开局、换人和重试会听到 Start。游戏音效可在开局前关闭，不进入录像。
-The host taps landings. Safe taps are optional. Sound effects play locally and are excluded from recordings. Offline audio uses four short regions of cues.mp3.
+## V1.6.1
+点格子放雷，再点移除。手动布雷后先检查再锁定。随机布雷会自动检查。主持人点安全格可播放通过音效，开局、换人和重试会听到 Start。首页与准备页可试听 Start，游戏中也可开关音效。开关偏好保存在本机，录像无声。
+The host taps landings. Safe taps are optional. Sound effects play locally and are excluded from recordings. The home and ready screens offer a Start preview. Sound preference is stored locally. Embedded clips play directly on tap, with Web Audio as a fallback.

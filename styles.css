@@ -118,3 +118,19 @@ body:not(.framing) #setupStage{position:absolute;width:1px;height:1px;opacity:0;
   .sticky-actions .button-row{margin:0}
   .validation-result{font-size:12px}
 }
+
+/* Audio is available before camera permission, and while hosting. */
+#homeScreen .hero{padding-bottom:20px}
+.sound-panel{background:#17263a;border:1px solid #33465c;border-radius:16px;margin:0 0 20px;padding:10px}
+.sound-row,.sound-row label{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sound-row label{cursor:pointer;font-size:15px}
+.sound-switch,.listen{border:1px solid #44546a;border-radius:12px;padding:10px 12px;min-height:46px;background:#253751;color:#f6f9ff;font-size:14px;font-weight:700}
+.sound-switch[aria-pressed=true]{background:#b9f36a16;color:var(--accent);border-color:#b9f36a66}
+#homeSound{flex:1 1 auto}
+.listen{background:#e1edff;color:#162237;flex:1 0 auto}
+#readyTest{flex:none}
+#testStatus,#readyTestStatus{font-size:13px;line-height:1.5;margin:10px 4px 2px;color:#d6e2ee}
+#liveSound{font-size:12px;min-height:40px;padding:6px 9px;white-space:nowrap}
+.live-status{flex-wrap:wrap;justify-content:center}
+@media(max-width:360px){.sound-switch,.listen{font-size:13px;padding:8px}.live-status{gap:4px}.live-top{padding:4px 8px}}
+@media(orientation:landscape){.live-status{gap:4px}#liveSound{padding:5px;min-height:36px}}
