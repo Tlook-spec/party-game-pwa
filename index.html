@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-version="1.4">
+<html lang="zh-CN" data-version="1.5">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.4</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.5</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -74,6 +74,7 @@
       </div>
       <div class="panel" id="cameraPanel">
         <h3>摄像头与地图校准</h3>
+        <p class="camera-privacy">校准只用相机预览，不录像、不录音。画面在本机处理，游戏不会上传。</p>
         <p class="muted">点击全屏校准，拖动四角框住场地。画面上方为起点侧，校准后请固定手机。</p>
         <div class="camera-stage setup-stage" id="setupStage">
           <video id="setupVideo" autoplay muted playsinline></video>
@@ -121,12 +122,25 @@
     <section class="screen" id="readyScreen">
       <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">准备就绪</div><h2>准备开局</h2></div></div>
       <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>请确认现实中的起点和终点标记清楚。玩家不要查看主持人屏幕。</p><div class="summary-grid" id="readySummary"></div></div>
-      <div class="panel"><h3>录像说明</h3><p class="muted">开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像仅在本机生成，不录音，不自动上传。请先征得入镜者同意。</p><div class="hint warning-hint">请保持 Safari 在前台、不要锁屏。首次使用请先测试 10 秒录像，确认 iPhone 支持合成录制和保存。</div></div>
-      <button class="primary big full" id="startGameBtn">● 开始游戏并录像</button>
+      <div class="panel recording-choice">
+        <label for="recordToggle" class="record-row">
+          <strong>本局录像</strong>
+          <input id="recordToggle" type="checkbox" role="switch" autocomplete="off" aria-describedby="localNotice recordInfo">
+        </label>
+        <p id="localNotice">画面只在本机处理。游戏不会上传视频，也不采集声音。</p>
+        <div id="recordInfo" aria-live="polite">
+          <p id="previewOnly">仅实时预览，保留框线和爆炸特效，不生成视频。</p>
+          <div id="recordInfoOn" hidden>
+            <p>请先征得入镜者同意。点击下方按钮后开始录像，暂停游戏时仍会录制。</p>
+            <p>只有你主动保存或分享才会导出视频。请保持应用在前台，离开结算页前保存。</p>
+          </div>
+        </div>
+      </div>
+      <button class="primary big full" id="startGameBtn">开始游戏</button>
     </section>
 
     <section class="screen live-screen" id="liveScreen">
-      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span class="rec-dot"></span><span id="recStatus">录制中</span><small id="elapsed">00:00</small></div></div>
+      <div class="live-top"><div><div class="eyebrow">主持人视角</div><strong id="livePlayer">PLAYER 1</strong></div><div class="live-status"><span id="recDot" class="rec-dot" hidden></span><span id="recStatus">未录制</span><small id="elapsed">00:00</small></div></div>
       <div class="camera-stage live-stage" id="liveStage">
         <video id="liveVideo" autoplay muted playsinline></video>
         <canvas id="liveCanvas"></canvas>
@@ -141,21 +155,28 @@
     </section>
 
     <section class="screen" id="pausedScreen">
-      <div class="paused-content"><div class="pause-icon">Ⅱ</div><h1>游戏已暂停</h1><p>确认摄像头重新对准现实地图后再继续。</p><button class="primary full" id="resumeBtn">继续游戏</button><button class="secondary full" id="pausedRecalibrateBtn">重新校准</button><button class="text-button" id="pausedEndBtn">结束本局</button></div>
+      <div class="paused-content"><div class="pause-icon">Ⅱ</div><h1>游戏已暂停</h1><strong id="pauseRecording" hidden>录像仍在继续</strong><p>确认摄像头重新对准现实地图后再继续。</p><button class="primary full" id="resumeBtn">继续游戏</button><button class="secondary full" id="pausedRecalibrateBtn">重新校准</button><button class="text-button" id="pausedEndBtn">结束本局</button></div>
     </section>
 
     <section class="screen" id="resultScreen">
       <div class="result-hero"><div class="result-emoji" id="resultEmoji">🏆</div><div class="eyebrow">本局结束</div><h1 id="resultTitle">PLAYER 1 WIN!</h1><p id="resultSubtitle">精彩的一局！</p></div>
       <div class="summary-grid result-summary" id="resultSummary"></div>
-      <div class="panel"><h3>游戏录像</h3><video id="recordedPreview" controls playsinline></video><p class="muted" id="recordingMessage">录像已生成，保存在当前设备内存中。请保存到照片或文件。</p><div class="button-row"><button class="primary" id="saveVideoBtn">↓ 保存 / 分享视频</button><button class="secondary" id="newRoundBtn">再玩一局</button></div></div>
+      <p id="noClip" class="fineprint">本局未录像</p>
+      <div class="panel" id="clipPanel" hidden>
+        <h3>游戏录像</h3>
+        <video id="recordedPreview" controls playsinline hidden></video>
+        <p class="muted" id="recordingMessage" role="status"></p>
+        <button class="primary full" id="saveVideoBtn" hidden>↓ 保存 / 分享视频</button>
+      </div>
+      <button class="secondary full" id="newRoundBtn">再玩一局</button>
       <button class="text-button full" id="homeBtn">返回首页</button>
     </section>
   </main>
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="locale.js?v=14"></script>
-  <script src="updates.js?v=14"></script>
-  <script src="app.js?v=14"></script>
+  <script src="locale.js?v=15"></script>
+  <script src="updates.js?v=15"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>

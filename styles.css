@@ -56,3 +56,16 @@ html[lang=en] .switch{flex-shrink:0}
 .updates span:empty{display:none}
 .updates button{min-height:44px;font-size:13px;padding:10px 16px}
 .updates button:disabled{opacity:.7}
+.camera-privacy,.recording-choice p{font-size:14px;line-height:1.55;margin:10px 0;color:#d6e2ee}
+.camera-privacy{border-left:3px solid var(--accent);padding-left:10px}
+.record-row{display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;border-bottom:1px solid var(--line);padding-bottom:10px}
+#recordToggle{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;border:1px solid #8595aa;border-radius:20px;background:#36475e;cursor:pointer}
+#recordToggle:before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:white}
+#recordToggle:checked{background:var(--accent);border-color:var(--accent)}
+#recordToggle:checked:before{transform:translateX(20px);background:#17220f}
+#recordToggle:focus-visible{outline:2px solid white;outline-offset:4px}
+#localNotice{color:var(--accent);font-weight:600}
+#recordInfo p:last-child{margin-bottom:0}
+#recordInfoOn p:first-child,#pauseRecording{color:var(--gold)}
+#recDot[hidden]+#recStatus{color:var(--muted)}
+#noClip{margin:20px auto;font-size:14px}

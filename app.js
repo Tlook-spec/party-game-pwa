@@ -181,16 +181,109 @@ const src=[[0,0],[1,0],[1,1],[0,1]],dst=state.corners;const A=[],b=[];for(let i=
     $('#tapTip').textContent=out?(state.players===1?t('踩雷了，请回到起点'):t('已出局 · 请交接')):t('点击炸弹或终点，安全步可省略')
   }
   function handleTap(e){if(state.gameStatus!=='playing')return;const i=cellAtCanvasTap(e);if(i===null){toast(t('点击位置不在地图外框内'));return}const {r,c}=rc(i);const current=state.playerPositions[state.currentPlayer];if(i===current){toast(t('玩家已经在这个位置'));return}if(!state.mines.has(i)&&i!==state.finish&&!neighbors(current).includes(i)){toast(pick('这一步不符合规则：不能回到前面的行，最多向前跨 '+state.maxJump+' 行',`No backtracking. Max rows per jump: ${state.maxJump}.`));return}if(state.playerVisited[state.currentPlayer]?.has(i)){toast(t('不能重复踩已经走过的格子'));return}log('HostCellSelected',{row:r,col:c});if(state.mines.has(i)){state.gameStatus='out';state.safeUntil=0;state.failures++;state.wasHit=state.triggered.has(i);state.hit=i;state.triggered.add(i);state.playerStates[state.currentPlayer]='out';log('MineTriggered',{row:r,col:c});log('PlayerOut',{row:r,col:c});flash('BOOM!');toast(state.players===1?pick('失败 '+state.failures+' 次',`Failures: ${state.failures}`):pick(`玩家 ${state.currentPlayer+1} 出局`,`Player ${state.currentPlayer+1} OUT`));renderPlayers();outControls(true)}else if(i===state.finish){state.playerStates[state.currentPlayer]='winner';state.playerPositions[state.currentPlayer]=i;flash(t('胜利！'));finishGame(state.currentPlayer)}else{state.playerPositions[state.currentPlayer]=i;state.playerVisited[state.currentPlayer].add(i);state.safeUntil=Date.now()+650;toast(t('安全 ✓'));}}
-  function startRecording(){return new Promise(resolve=>{try{const canvas=$('#liveCanvas');if(!canvas.captureStream||!window.MediaRecorder){toast(t('此浏览器不支持合成录像，将以无录像模式继续游戏'));$('#recStatus').textContent=t('未录制');resolve(false);return}const stream=canvas.captureStream(25);let mime='';for(const m of ['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported(m)){mime=m;break}state.chunks=[];state.recorder=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:undefined);state.recorder.onerror=()=>{$('#recStatus').textContent=t('录像中断');toast(t('录像中断'))};state.recorder.ondataavailable=e=>{if(e.data&&e.data.size)state.chunks.push(e.data)};state.recorder.onstop=()=>{const type=state.recorder.mimeType||'video/webm';state.recordingBlob=new Blob(state.chunks,{type});if(state.recordingUrl)URL.revokeObjectURL(state.recordingUrl);state.recordingUrl=URL.createObjectURL(state.recordingBlob);const preview=$('#recordedPreview');preview.src=state.recordingUrl;$('#recordingMessage').textContent=pick(`录像已生成（${(state.recordingBlob.size/1024/1024).toFixed(1)} MB）。如果 iPhone 无法直接保存，请使用分享按钮或在 Safari 中打开。`,`Video ready (${(state.recordingBlob.size/1024/1024).toFixed(1)} MB). Use Share or open in Safari to save.`);};state.recorder.start(1000);resolve(true)}catch(e){console.error(e);toast(t('录像启动失败，游戏仍可继续'));$('#recStatus').textContent=t('未录制');resolve(false)}})}
+  function recordingChoice() {
+    const enabled=$('#recordToggle').checked
+    $('#previewOnly').hidden=enabled
+    $('#recordInfoOn').hidden=!enabled
+    $('#startGameBtn').textContent=t(enabled?'● 开始游戏并录像':'开始游戏')
+  }
+  function resetChoice(){
+    $('#recordToggle').checked=false
+    recordingChoice()
+  }
+  $('#recordToggle').onchange=recordingChoice
+  function indicator(active, interrupted=false){
+    $('#recDot').hidden=!active
+    $('#pauseRecording').hidden=!active
+    $('#recStatus').textContent=t(active?'录制中':interrupted?'录像中断':'未录制')
+  }
+  function discardClip(){
+    const previous=state.recorder
+    state.recorder=null
+    if(previous?.state==='recording')previous.stop()
+    if(state.recordingUrl)URL.revokeObjectURL(state.recordingUrl)
+    state.recordingUrl=null
+    state.recordingBlob=null
+    state.chunks=[]
+    const video=$('#recordedPreview')
+    video.pause();video.removeAttribute('src');video.load()
+    video.hidden=true
+    $('#saveVideoBtn').hidden=true
+    $('#recordingMessage').textContent=''
+    $('#clipPanel').hidden=true
+    $('#noClip').hidden=false
+    indicator(false)
+  }
+  function beginCapture(){
+    const enabled=$('#recordToggle').checked
+    discardClip()
+    if(!enabled)return
+    $('#noClip').hidden=true
+    $('#clipPanel').hidden=false
+    const message=$('#recordingMessage')
+    const canvas=$('#liveCanvas')
+    function fail(reason){
+      indicator(false)
+      toast(t(reason))
+      message.textContent=t('录像失败，本局没有可保存的视频。')
+    }
+    if(!canvas.captureStream||!window.MediaRecorder){
+      fail('此浏览器不支持合成录像，将以无录像模式继续游戏')
+      return
+    }
+    let stream
+    const stopTracks=()=>stream?.getTracks().forEach(track=>track.stop())
+    try{
+      stream=canvas.captureStream(25)
+      const mime=['video/mp4;codecs=h264','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm']
+        .find(m=>MediaRecorder.isTypeSupported?.(m))
+      const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:3500000}:undefined)
+      state.recorder=rec
+      const parts=[]
+      let interrupted=false
+      rec.onerror=()=>{
+        if(state.recorder!==rec)return
+        interrupted=true
+        indicator(false,true)
+        message.textContent=t('录像中断')
+        toast(t('录像中断'))
+      }
+      rec.ondataavailable=e=>{
+        if(state.recorder===rec && e.data?.size)parts.push(e.data)
+      }
+      rec.onstop=()=>{
+        stopTracks()
+        if(state.recorder!==rec)return
+        interrupted=interrupted||!state.finishing
+        indicator(false,interrupted)
+        if(!parts.length){fail('录像失败，本局没有可保存的视频。');return}
+        const type=rec.mimeType||parts[0].type||'video/webm'
+        state.recordingBlob=new Blob(parts,{type})
+        parts.length=0
+        state.recordingUrl=URL.createObjectURL(state.recordingBlob)
+        const preview=$('#recordedPreview')
+        preview.src=state.recordingUrl
+        preview.hidden=false
+        $('#saveVideoBtn').hidden=false
+        message.textContent=(interrupted?t('录像中断，视频可能不完整。')+' ':'')+t('录像只在本机，离开此页前请保存。')
+      }
+      rec.start(1000)
+      message.textContent=t('正在生成本机录像…')
+      indicator(true)
+    }catch{
+      state.recorder=null
+      stopTracks()
+      fail('录像启动失败，游戏仍可继续')
+    }
+  }
   function release(){
     cancelAnimationFrame(previewLoop);$('#previewFrame').hidden=true;state.stream?.getTracks().forEach(t=>t.stop());state.stream=null;state.cameraReady=false
     $('#setupPlaceholder').style.display='';$('#cameraBadge').textContent=t('相机未开启')
   }
   async function beginGame(){
     if(state.gameStatus==='playing')return
-    state.failures=0;state.attempt=1;outControls(false);state.recorder=null;state.recordingBlob=null;$('#recordedPreview').removeAttribute('src')
-    $('#recordingMessage').textContent=t('等待录像生成，若未录制则无视频。')
-if(!state.cameraReady){showScreen('setupScreen');await startCamera();return}state.homography=getHomography();if(!state.homography){toast(t('地图校准失败，请重置四角'));return}setupCanvas();state.triggered.clear();state.playerStates=Array.from({length:state.players},(_,i)=>i===0?'playing':'waiting');state.playerPositions=Array.from({length:state.players},()=>state.start);state.playerVisited=Array.from({length:state.players},()=>new Set([state.start]));state.finishing=false;state.currentPlayer=0;state.events=[];state.gameStatus='playing';state.gameStartedAt=Date.now();log('GameStart');showScreen('liveScreen');$('#liveVideo').play().catch(()=>{});drawLive();const recorded=await startRecording();$('#recStatus').textContent=recorded?t('录制中'):t('未录制');updateLivePlayer();state.elapsedTimer=setInterval(()=>{const s=Math.floor((Date.now()-state.gameStartedAt)/1000);$('#elapsed').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`},500);$('#liveCanvas').removeEventListener('pointerup',handleTap);$('#liveCanvas').addEventListener('pointerup',handleTap);}
+    state.failures=0;state.attempt=1;outControls(false)
+    if(!state.cameraReady){showScreen('setupScreen');await startCamera();return}state.homography=getHomography();if(!state.homography){toast(t('地图校准失败，请重置四角'));return}setupCanvas();state.triggered.clear();state.playerStates=Array.from({length:state.players},(_,i)=>i===0?'playing':'waiting');state.playerPositions=Array.from({length:state.players},()=>state.start);state.playerVisited=Array.from({length:state.players},()=>new Set([state.start]));state.finishing=false;state.currentPlayer=0;state.events=[];state.gameStatus='playing';state.gameStartedAt=Date.now();log('GameStart');showScreen('liveScreen');$('#liveVideo').play().catch(()=>{});drawLive();beginCapture();updateLivePlayer();state.elapsedTimer=setInterval(()=>{const s=Math.floor((Date.now()-state.gameStartedAt)/1000);$('#elapsed').textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`},500);$('#liveCanvas').removeEventListener('pointerup',handleTap);$('#liveCanvas').addEventListener('pointerup',handleTap);}
   function pauseGame(){if(state.gameStatus!=='playing')return;state.gameStatus='paused';log('GamePaused');showScreen('pausedScreen')}
   function resumeGame(){if(state.gameStatus!=='paused')return;state.gameStatus='playing';log('GameResumed');showScreen('liveScreen');$('#liveVideo').play().catch(()=>{});$('#liveCanvas').removeEventListener('pointerup',handleTap);$('#liveCanvas').addEventListener('pointerup',handleTap);}
   function doRecalibrate(){if(state.gameStatus==='playing'){state.gameStatus='paused';log('GamePaused')}showScreen('setupScreen');$('#toMinesBtn').textContent=t('返回游戏（保留当前进度）');$('#toMinesBtn').dataset.recal='1';openFrame();toast(t('请重新对准地图并拖动四角；炸弹和玩家状态不会改变'))}
@@ -231,7 +324,7 @@ if(!state.cameraReady){showScreen('setupScreen');await startCamera();return}stat
   $('#toMinesBtn').onclick=()=>{if(!getHomography())return toast(t('请重新对准四角，避免交叉'));if($('#toMinesBtn').dataset.recal==='1'){cancelAnimationFrame(previewLoop);state.homography=getHomography();$('#toMinesBtn').dataset.recal='';$('#toMinesBtn').textContent=t('下一步：设置炸弹 →');resumeGame();return}if(!state.cameraReady){startCamera();return}state.homography=getHomography();cancelAnimationFrame(previewLoop);showScreen('minesScreen');renderEditor()};
   $$('.tool-segment button').forEach(b=>b.onclick=()=>{$$('.tool-segment button').forEach(x=>x.classList.toggle('selected',x===b));state.tool=b.dataset.tool;$('#toolHint').textContent=({start:t('点击第一行的格子设置起点。'),finish:t('点击最后一行的格子设置终点。'),mine:t('点击格子添加或移除炸弹。'),erase:t('点击格子清除该位置的设置。')})[state.tool]});
   $('#mineMinus').onclick=()=>{$('#mineCount').textContent=Math.max(1,(Number($('#mineCount').textContent)||3)-1)};$('#minePlus').onclick=()=>{$('#mineCount').textContent=Math.min(state.rows*state.cols-2,(Number($('#mineCount').textContent)||3)+1)};$('#randomMinesBtn').onclick=randomMines;$('#clearMinesBtn').onclick=()=>{state.mines.clear();state.validation=null;$('#readyBtn').disabled=true;renderEditor()};$('#validateBtn').onclick=validate;
-  $('#readyBtn').onclick=()=>{if(!validate())return;state.locked=true;$('#readySummary').innerHTML=`<div><b>${state.rows}×${state.cols}</b><small>${t('地图尺寸')}</small></div><div><b>${state.mines.size}</b><small>${t('隐藏炸弹')}</small></div><div><b>${state.players}</b><small>${t('玩家人数')}</small></div>`;showScreen('readyScreen')};
+  $('#readyBtn').onclick=()=>{if(!validate())return;state.locked=true;$('#readySummary').innerHTML=`<div><b>${state.rows}×${state.cols}</b><small>${t('地图尺寸')}</small></div><div><b>${state.mines.size}</b><small>${t('隐藏炸弹')}</small></div><div><b>${state.players}</b><small>${t('玩家人数')}</small></div>`;resetChoice();showScreen('readyScreen')};
   $('#startGameBtn').onclick=beginGame;$('#pauseBtn').onclick=()=>{
     if(state.gameStatus!=='out')return pauseGame()
     state.failures--;if(!state.wasHit)state.triggered.delete(state.hit)
@@ -242,7 +335,7 @@ if(!state.cameraReady){showScreen('setupScreen');await startCamera();return}stat
     if(state.gameStatus!=='out')return doRecalibrate()
     outControls(false);state.gameStatus='playing';nextPlayer()
   };
-$('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');$('#toMinesBtn').textContent=t('返回游戏（保留当前进度）');$('#toMinesBtn').dataset.recal='1';openFrame();toast(t('拖动四角重新校准，然后点击“确认范围”'))};$('#endGameBtn').onclick=()=>finishGame(null);$('#pausedEndBtn').onclick=()=>finishGame(null);$('#saveVideoBtn').onclick=saveVideo;$('#newRoundBtn').onclick=()=>{state.triggered.clear();state.playerStates=[];state.gameStatus='setup';showScreen('setupScreen')};$('#homeBtn').onclick=()=>showScreen('homeScreen');
+$('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');$('#toMinesBtn').textContent=t('返回游戏（保留当前进度）');$('#toMinesBtn').dataset.recal='1';openFrame();toast(t('拖动四角重新校准，然后点击“确认范围”'))};$('#endGameBtn').onclick=()=>finishGame(null);$('#pausedEndBtn').onclick=()=>finishGame(null);$('#saveVideoBtn').onclick=saveVideo;$('#newRoundBtn').onclick=()=>{discardClip();resetChoice();state.triggered.clear();state.playerStates=[];state.gameStatus='setup';showScreen('setupScreen')};$('#homeBtn').onclick=()=>{discardClip();resetChoice();showScreen('homeScreen')};
   // Keep app awake while playing where supported.
   let wakeLock=null;document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&state.gameStatus==='playing'&&navigator.wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch{}}});
   matchMedia('(orientation:landscape)').addEventListener('change',()=>{if(state.gameStatus==='playing')doRecalibrate()});

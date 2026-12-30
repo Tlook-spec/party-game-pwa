@@ -13,7 +13,7 @@ const saved=new Map()
 global.localStorage={getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)}
 const loadLocale=()=>eval(fs.readFileSync('locale.js','utf8')+'\nlocale')
 const locale=loadLocale()
-eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap,crop,drawBoard};\n  // UI wiring'))
+eval(fs.readFileSync('app.js','utf8').replace('  // UI wiring','  api={state,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap,crop,drawBoard,beginCapture,resetChoice,discardClip};\n  // UI wiring'))
 let {state:s,rc,findPath,getHomography,project,cellAtCanvasTap,handleTap}=api
 s.corners=[{x:.2,y:.14},{x:.8,y:.12},{x:.94,y:.92},{x:.05,y:.8}]
 s.homography=getHomography()
@@ -84,3 +84,50 @@ el('#zhBtn').onclick()
 assert.equal(loadLocale().t('单人挑战'),'单人挑战')
 assert.ok(el('#soloHint').textContent.includes('第 2 次成功'))
 console.log('PASS bilingual screens, language persistence, English retry and shared solo results')
+Object.assign(el('#recordedPreview'),{pause(){},load(){},removeAttribute(){}})
+let captures=0,stops=0
+el('#liveCanvas').captureStream=()=>{
+  captures++
+  return {getTracks:()=>[{stop(){stops++}}]}
+}
+global.MediaRecorder=class{
+  static isTypeSupported(){return true}
+  constructor(stream,options){this.mimeType=options.mimeType}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+}
+const toggle=el('#recordToggle')
+api.resetChoice()
+assert.equal(toggle.checked,false)
+api.beginCapture()
+assert.equal(captures,0)
+assert.equal(el('#recDot').hidden,true)
+assert.equal(el('#clipPanel').hidden,true)
+assert.equal(el('#noClip').hidden,false)
+toggle.checked=true;toggle.onchange()
+assert.equal(el('#recordInfoOn').hidden,false)
+assert.match(el('#startGameBtn').textContent,/并录像/)
+api.beginCapture()
+assert.equal(captures,1)
+assert.equal(el('#pauseRecording').hidden,false)
+const rec=s.recorder
+rec.ondataavailable({data:new Blob(['video'])});rec.stop();rec.onstop()
+assert.ok(s.recordingBlob.size);assert.equal(el('#saveVideoBtn').hidden,false)
+el('#newRoundBtn').onclick()
+assert.equal(toggle.checked,false);assert.equal(s.recordingBlob,null)
+assert.equal(s.recordingUrl,null);assert.equal(el('#saveVideoBtn').hidden,true)
+toggle.checked=true;api.beginCapture()
+const late=s.recorder
+late.stop();api.resetChoice();api.beginCapture()
+late.ondataavailable({data:new Blob(['late'])});late.onstop()
+assert.equal(s.recordingBlob,null);assert.equal(el('#clipPanel').hidden,true)
+assert.equal(stops,2)
+el('#enBtn').onclick()
+toggle.checked=true;toggle.onchange()
+assert.match(el('#startGameBtn').textContent,/Play & record/)
+global.MediaRecorder=undefined
+api.beginCapture()
+assert.equal(el('#saveVideoBtn').hidden,true)
+assert.equal(el('#recDot').hidden,true)
+assert.match(el('#recordingMessage').textContent,/failed/)
+console.log('PASS opt-in recording, off path, export, reset, late events, unsupported browser')
