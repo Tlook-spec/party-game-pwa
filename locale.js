@@ -1,6 +1,8 @@
 // Chinese is the default. All strings ship with the offline app.
 const locale = (() => {
   const english = {
+    "检查更新": "Check for updates",
+    "立即更新": "Update now",
     "Party Game · 真人扫雷": "Party Game · Mine Run",
     "检查缓存中": "Checking cache",
     "真人扫雷": "Mine Run",
@@ -39,7 +41,7 @@ const locale = (() => {
     "重置四角": "Reset",
     "确认范围": "Confirm",
     "全屏校准": "Full screen",
-    "V1.3 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。": "The camera does not track the ground automatically. If the phone moves, pause and realign the corners.",
+    "使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。": "The camera does not track the ground automatically. If the phone moves, pause and realign the corners.",
     "取消": "Cancel",
     "下一步：设置炸弹 →": "Place mines →",
     "设置起点、终点和炸弹": "Start, finish & mines",
@@ -64,7 +66,7 @@ const locale = (() => {
     "地图已锁定": "Course locked",
     "请确认现实中的起点和终点标记清楚。玩家不要查看主持人屏幕。": "Mark the start and finish on the ground. Keep the host screen hidden from players.",
     "录像说明": "Recording",
-    "开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像保存在本机，不会上传。": "The video includes the camera view, mines, explosions and results. It stays on this device.",
+    "开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像仅在本机生成，不录音，不自动上传。请先征得入镜者同意。": "The video includes the camera view, mines, explosions and results. Video is silent and stays on this device unless you share it. Ask everyone before filming.",
     "请保持 Safari 在前台、不要锁屏。首次使用请先测试 10 秒录像，确认 iPhone 支持合成录制和保存。": "Keep Safari open and the screen unlocked. Try a 10-second recording first to check playback and saving on your iPhone.",
     "● 开始游戏并录像": "● Play & record",
     "摄像头未启动": "Camera off",

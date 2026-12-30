@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-version="1.4">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Party Game" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=14" />
   <title>Party Game · 真人扫雷</title>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.3</span></div>
+    <div class="brand"><span class="brand-mark">✦</span><span>PARTY GAME · V1.4</span></div>
     <span class="offline-pill" id="offlinePill">检查缓存中</span>
   </header>
 
@@ -34,6 +34,11 @@
         <article><b>01</b><strong>现实格子</strong><small>优先使用沙滩、地砖或粉笔画好的格子</small></article>
         <article><b>02</b><strong>记忆闯关</strong><small>玩家不看手机，只记住已暴露的炸弹</small></article>
         <article><b>03</b><strong>录像回放</strong><small>把摄像头画面和游戏特效录在一起</small></article>
+      </div>
+      <div class="updates">
+        <span role="status" id="updateMessage"></span>
+        <button class="secondary" id="checkUpdate">检查更新</button>
+        <button class="primary" id="applyUpdate" hidden>立即更新</button>
       </div>
       <p class="fineprint">无需账号 · 无需后端 · 游戏数据保存在本机</p>
     </section>
@@ -89,7 +94,7 @@
           <button class="primary" id="frameDone">确认范围</button>
         </div>
         <div class="button-row"><button class="secondary" id="cameraStartBtn">全屏校准</button><button class="secondary" id="resetCornersBtn">重置四角</button></div>
-        <div class="hint warning-hint">V1.3 使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
+        <div class="hint warning-hint">使用四角手动校准和暂停后重新校准；暂不具备 ARKit 级别的自动地面追踪。设备明显移动后请重新校准。轻微手抖的自动补偿将在后续版本验证。</div>
       </div>
       <div class="button-row sticky-actions"><button class="secondary" data-back="homeScreen">取消</button><button class="primary" id="toMinesBtn">下一步：设置炸弹 →</button></div>
     </section>
@@ -116,7 +121,7 @@
     <section class="screen" id="readyScreen">
       <div class="section-head"><button class="back" data-back="minesScreen">←</button><div><div class="eyebrow">准备就绪</div><h2>准备开局</h2></div></div>
       <div class="ready-card"><div class="ready-icon">💣</div><h2>地图已锁定</h2><p>请确认现实中的起点和终点标记清楚。玩家不要查看主持人屏幕。</p><div class="summary-grid" id="readySummary"></div></div>
-      <div class="panel"><h3>录像说明</h3><p class="muted">开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像保存在本机，不会上传。</p><div class="hint warning-hint">请保持 Safari 在前台、不要锁屏。首次使用请先测试 10 秒录像，确认 iPhone 支持合成录制和保存。</div></div>
+      <div class="panel"><h3>录像说明</h3><p class="muted">开始后会录制摄像头画面及屏幕上的炸弹、爆炸、OUT 和 WIN 特效。录像仅在本机生成，不录音，不自动上传。请先征得入镜者同意。</p><div class="hint warning-hint">请保持 Safari 在前台、不要锁屏。首次使用请先测试 10 秒录像，确认 iPhone 支持合成录制和保存。</div></div>
       <button class="primary big full" id="startGameBtn">● 开始游戏并录像</button>
     </section>
 
@@ -149,7 +154,8 @@
 
   <div class="toast" id="toast" role="status"></div>
   <div class="event-flash" id="eventFlash"><strong id="eventFlashText">BOOM!</strong></div>
-  <script src="locale.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="locale.js?v=14"></script>
+  <script src="updates.js?v=14"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>

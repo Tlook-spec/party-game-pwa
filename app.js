@@ -247,7 +247,9 @@ $('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');$('#toMinesBtn
   let wakeLock=null;document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'&&state.gameStatus==='playing'&&navigator.wakeLock){try{wakeLock=await navigator.wakeLock.request('screen')}catch{}}});
   matchMedia('(orientation:landscape)').addEventListener('change',()=>{if(state.gameStatus==='playing')doRecalibrate()});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()})
+  let refreshUpdates
   locale.init(()=>{
+    refreshUpdates?.()
     setPlayers(state.players)
     renderEditor()
     $('#offlinePill').textContent=t(offlineReady?'离线可用':'检查缓存中')
@@ -256,6 +258,11 @@ $('#pausedRecalibrateBtn').onclick=()=>{showScreen('setupScreen');$('#toMinesBtn
     $('#cameraBadge').textContent=t('相机未开启')
     $('#toast').classList.remove('show')
   })
-  updateCornersSvg();renderEditor();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{offlineReady=true;$('#offlinePill').textContent=t('离线可用')}).catch(()=>{});
+  updateCornersSvg();renderEditor()
+  if(typeof setupUpdates==='function')refreshUpdates=setupUpdates({
+    pick,
+    onCacheReady(){offlineReady=true;$('#offlinePill').textContent=t('离线可用')},
+    canReload:()=>!state.stream && (!state.recorder||state.recorder.state==='inactive')
+  })
   window.addEventListener('beforeunload',()=>{if(state.stream)state.stream.getTracks().forEach(t=>t.stop());if(state.raf)cancelAnimationFrame(state.raf)});
 })();

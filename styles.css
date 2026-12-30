@@ -52,3 +52,7 @@ html[lang=en] .section-head h2{font-size:20px}
 html[lang=en] .feature-grid article{padding:14px 8px}
 html[lang=en] .switch{flex-shrink:0}
 @media(max-width:380px){html[lang=en] .field-row{flex-wrap:wrap}html[lang=en] .feature-grid{grid-template-columns:1fr}html[lang=en] .feature-grid article{min-height:auto}html[lang=en] .feature-grid b{margin-bottom:6px}}
+.updates{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:24px 0 0;font-size:13px;color:var(--accent)}
+.updates span:empty{display:none}
+.updates button{min-height:44px;font-size:13px;padding:10px 16px}
+.updates button:disabled{opacity:.7}

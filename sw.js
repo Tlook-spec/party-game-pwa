@@ -1,9 +1,21 @@
 const PREFIX='party-game-v1-'+self.registration.scope+'-'
-const CACHE=PREFIX+'3'
-const assets=['./','./index.html','./styles.css?v=13','./locale.js?v=13','./app.js?v=13','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+const VERSION='1.4'
+const CACHE=PREFIX+VERSION
+self.addEventListener('message',e=>{
+  if(e.data?.type==='VERSION')e.ports[0]?.postMessage({version:VERSION})
+})
+const assets=['./','./index.html','./styles.css?v=14','./locale.js?v=14','./updates.js?v=14','./app.js?v=14','./manifest.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(CACHE)
-  await cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))
+  const items=await Promise.all(assets.map(async path=>{
+    const request=new Request(new URL(path,self.registration.scope),{cache:'reload'})
+    const response=await fetch(request)
+    if(!response.ok)throw Error('Asset unavailable')
+    if((path==='./'||path==='./index.html')&&
+       !(await response.clone().text()).includes('data-version="'+VERSION+'"'))throw Error('Release pending')
+    return [request,response]
+  }))
+  await Promise.all(items.map(([request,response])=>cache.put(request,response)))
   await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
